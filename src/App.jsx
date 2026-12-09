@@ -6,6 +6,7 @@ import { hasPassword } from './lock.js'
 import { maybeAutoBackup } from './backup.js'
 import LockScreen from './LockScreen.jsx'
 import QuickCapture from './QuickCapture.jsx'
+import { captureText } from './capture.js'
 import {
   NotepadIcon, ScreenIcon, MicIcon, ImageIcon, LinkIcon, SettingsIcon, SearchIcon,
   CloseIcon, MinIcon, MaxIcon, RestoreIcon, SunIcon, MoonIcon, GridIcon, LockGlyph, SparkIcon,
@@ -221,6 +222,26 @@ export default function App() {
     const sorted = [...ws].sort((a, b) => a.z - b.z)
     focusWin(sorted[0].id)
   }, [focusWin])
+
+  // desktop shell bridge: quick captures taken from the global hotkey
+  React.useEffect(() => {
+    const api = window.nootbadDesktop
+    if (!api || !api.onCapture) return
+    api.onCapture((items) => {
+      (items || []).forEach((it) => {
+        try { captureText(it.text, localStorage.getItem('nootbad.lang') || 'ar') } catch (e) {}
+        try { api.ack(it.id) } catch (e) {}
+      })
+      setStats(storageStats())
+    })
+    try { api.ready() } catch (e) {}
+  }, [])
+
+  React.useEffect(() => {
+    const openSettings = () => openApp('settings')
+    window.addEventListener('nootbad:open-settings', openSettings)
+    return () => window.removeEventListener('nootbad:open-settings', openSettings)
+  }, [openApp])
 
   React.useEffect(() => {
     const onKey = (e) => {

@@ -1,0 +1,182 @@
+const { app, BrowserWindow, globalShortcut, ipcMain, Tray, Menu, shell, nativeImage } = require('electron')
+const path = require('path')
+const fs = require('fs')
+
+const APP_URL = process.env.NOOTBAD_URL || 'https://mahmoud-gala-dev.github.io/nootbad/'
+const QUEUE_FILE = () => path.join(app.getPath('userData'), 'capture-queue.json')
+
+let mainWindow = null
+let captureWindow = null
+let tray = null
+let registeredHotkey = ''
+
+function readQueue() {
+  try {
+    const raw = fs.readFileSync(QUEUE_FILE(), 'utf8')
+    const arr = JSON.parse(raw)
+    return Array.isArray(arr) ? arr : []
+  } catch (e) {
+    return []
+  }
+}
+
+function writeQueue(items) {
+  try {
+    fs.mkdirSync(path.dirname(QUEUE_FILE()), { recursive: true })
+    fs.writeFileSync(QUEUE_FILE(), JSON.stringify(items), 'utf8')
+  } catch (e) {
+    console.error('queue write failed', e)
+  }
+}
+
+function enqueue(text) {
+  const items = readQueue()
+  const item = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text: String(text || ''), at: new Date().toISOString() }
+  items.push(item)
+  writeQueue(items)
+  return item
+}
+
+function flushQueue() {
+  if (!mainWindow || mainWindow.isDestroyed()) return
+  const items = readQueue()
+  if (!items.length) return
+  mainWindow.webContents.send('nootbad:capture', items)
+}
+
+function createMainWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1320,
+    height: 860,
+    minWidth: 900,
+    minHeight: 600,
+    backgroundColor: '#0b0f18',
+    title: 'Nootbad',
+    icon: path.join(__dirname, 'icon.png'),
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      spellcheck: false,
+    },
+  })
+  mainWindow.loadURL(APP_URL)
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  mainWindow.webContents.on('did-finish-load', () => setTimeout(flushQueue, 800))
+  mainWindow.on('close', (e) => {
+    if (!app.isQuitting) {
+      e.preventDefault()
+      mainWindow.hide()
+    }
+  })
+  mainWindow.on('closed', () => { mainWindow = null })
+}
+
+function createCaptureWindow() {
+  captureWindow = new BrowserWindow({
+    width: 560,
+    height: 300,
+    frame: false,
+    resizable: false,
+    show: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    center: true,
+    backgroundColor: '#111827',
+    webPreferences: {
+      preload: path.join(__dirname, 'capture-preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  })
+  captureWindow.loadFile(path.join(__dirname, 'capture.html'))
+  captureWindow.on('blur', () => { if (captureWindow && !captureWindow.webContents.isDevToolsOpened()) captureWindow.hide() })
+  captureWindow.on('closed', () => { captureWindow = null })
+}
+
+function toggleCapture() {
+  if (!captureWindow) createCaptureWindow()
+  if (captureWindow.isVisible()) {
+    captureWindow.hide()
+    return
+  }
+  captureWindow.show()
+  captureWindow.focus()
+  captureWindow.webContents.send('capture:reset')
+}
+
+function registerHotkey() {
+  const candidates = ['CommandOrControl+Shift+N', 'CommandOrControl+Alt+N', 'CommandOrControl+Shift+Space']
+  for (const combo of candidates) {
+    try {
+      if (globalShortcut.register(combo, toggleCapture)) {
+        registeredHotkey = combo
+        return combo
+      }
+    } catch (e) {}
+  }
+  return ''
+}
+
+function buildTray() {
+  const iconPath = path.join(__dirname, 'icon.png')
+  let img = nativeImage.createFromPath(iconPath)
+  if (img.isEmpty()) img = nativeImage.createEmpty()
+  tray = new Tray(img.resize({ width: 16, height: 16 }))
+  tray.setToolTip('Nootbad — ' + (registeredHotkey || 'no hotkey'))
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'التقاط سريع  (' + (registeredHotkey || '—') + ')', click: toggleCapture },
+    { label: 'فتح نوتباد', click: () => { if (mainWindow) { mainWindow.show(); mainWindow.focus() } } },
+    { type: 'separator' },
+    { label: 'الإعدادات / المزامنة', click: () => { if (mainWindow) { mainWindow.show(); mainWindow.focus(); mainWindow.webContents.executeJavaScript("window.dispatchEvent(new CustomEvent('nootbad:open-settings'))") } } },
+    { type: 'separator' },
+    { label: 'خروج', click: () => { app.isQuitting = true; app.quit() } },
+  ]))
+  tray.on('click', () => { if (mainWindow) { mainWindow.show(); mainWindow.focus() } })
+}
+
+const gotLock = app.requestSingleInstanceLock()
+if (!gotLock) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) { mainWindow.show(); mainWindow.focus() }
+  })
+
+  app.whenReady().then(() => {
+    createMainWindow()
+    createCaptureWindow()
+    registerHotkey()
+    buildTray()
+
+    ipcMain.handle('capture:save', (_e, text) => {
+      const clean = String(text || '').trim()
+      if (!clean) return { ok: false }
+      const item = enqueue(clean)
+      if (captureWindow) captureWindow.hide()
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('nootbad:capture', [item])
+      return { ok: true, id: item.id }
+    })
+    ipcMain.handle('capture:close', () => { if (captureWindow) captureWindow.hide() })
+    ipcMain.on('capture:ack', (_e, id) => {
+      writeQueue(readQueue().filter((i) => i.id !== id))
+    })
+    ipcMain.on('capture:ready', () => flushQueue())
+    ipcMain.handle('app:info', () => ({
+      version: app.getVersion(),
+      hotkey: registeredHotkey,
+      url: APP_URL,
+      platform: process.platform,
+      queue: readQueue().length,
+    }))
+
+    app.on('activate', () => { if (mainWindow) mainWindow.show() })
+  })
+
+  app.on('will-quit', () => { globalShortcut.unregisterAll() })
+  app.on('window-all-closed', (e) => { e.preventDefault && e.preventDefault() })
+}

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+<title>التقاط سريع</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: #111827; color: #e8edf7; font-family: "Segoe UI", "Noto Kufi Arabic", Tahoma, sans-serif;
+    display: flex; flex-direction: column; gap: 10px; padding: 14px;
+    border: 1px solid #263145; border-radius: 12px; height: 100%;
+    -webkit-app-region: drag;
+  }
+  header { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #9fb0c9; }
+  header b { color: #e8edf7; font-size: 13.5px; }
+  header .sp { flex: 1; }
+  kbd { background: #1d2637; border: 1px solid #2c3950; border-radius: 5px; padding: 1px 6px; font-size: 11px; color: #cbd5e1; }
+  textarea {
+    -webkit-app-region: no-drag;
+    flex: 1; resize: none; width: 100%; background: #0b1220; color: #e8edf7;
+    border: 1px solid #263145; border-radius: 10px; padding: 12px; font-size: 15px; line-height: 1.6;
+    font-family: inherit; outline: none;
+  }
+  textarea:focus { border-color: #4f8cff; box-shadow: 0 0 0 3px rgba(79,140,255,.16); }
+  footer { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #9fb0c9; }
+  .sp2 { flex: 1; }
+  button {
+    -webkit-app-region: no-drag;
+    background: #4f8cff; color: #fff; border: 0; border-radius: 8px; padding: 8px 14px;
+    font-size: 13px; font-family: inherit; cursor: pointer;
+  }
+  button.ghost { background: #1d2637; color: #cbd5e1; border: 1px solid #2c3950; }
+  button:disabled { opacity: .5; cursor: default; }
+  #state { color: #6ee7a8; }
+</style>
+</head>
+<body>
+  <header>
+    <b>التقاط سريع</b>
+    <span class="sp"></span>
+    <span><kbd>Ctrl</kbd> + <kbd>Enter</kbd> حفظ · <kbd>Esc</kbd> إغلاق</span>
+  </header>
+  <textarea id="t" dir="auto" placeholder="اكتب ملاحظة أو الصق لينك…"></textarea>
+  <footer>
+    <span id="state"></span>
+    <span class="sp2"></span>
+    <button class="ghost" id="close">إغلاق</button>
+    <button id="save">حفظ</button>
+  </footer>
+<script>
+  const t = document.getElementById('t')
+  const state = document.getElementById('state')
+  const saveBtn = document.getElementById('save')
+  const focus = () => { t.value = ''; state.textContent = ''; setTimeout(() => t.focus(), 30) }
+  focus()
+  if (window.nootbadCapture && window.nootbadCapture.onReset) window.nootbadCapture.onReset(focus)
+
+  async function save() {
+    const text = t.value.trim()
+    if (!text) return
+    saveBtn.disabled = true
+    try {
+      const r = await window.nootbadCapture.save(text)
+      if (r && r.ok) { state.textContent = 'اتحفظ ✓'; focus() }
+    } catch (e) {
+      state.textContent = 'فشل الحفظ'
+    }
+    saveBtn.disabled = false
+  }
+  saveBtn.addEventListener('click', save)
+  document.getElementById('close').addEventListener('click', () => window.nootbadCapture.close())
+  t.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); window.nootbadCapture.close() }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save() }
+  })
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.nootbadCapture.close() })
+</script>
+</body>
+</html>

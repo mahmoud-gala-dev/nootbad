@@ -3,7 +3,7 @@ import { useApp } from '../ctx.jsx'
 import { all, one, run, nowISO } from '../db.js'
 import { renderMarkdown } from '../md.js'
 import { fmtShort, fmtTime } from '../fmt.js'
-import { PlusIcon, TrashIcon, SearchIcon, PinIcon, CheckIcon, TagIcon, NotepadIcon, CloseIcon } from '../icons.jsx'
+import { PlusIcon, TrashIcon, SearchIcon, PinIcon, CheckIcon, TagIcon, NotepadIcon, CloseIcon, ClockIcon } from '../icons.jsx'
 
 const parseTags = (s) => s.split(',').map((x) => x.trim()).filter(Boolean)
 const ORDER = 'ORDER BY pinned DESC, updated_at DESC'
@@ -12,7 +12,7 @@ export default function Notepad() {
   const { t, pending, clearPending, lang } = useApp()
   const [notes, setNotes] = React.useState([])
   const [activeId, setActiveId] = React.useState(null)
-  const [draft, setDraft] = React.useState({ title: '', body: '', tags: '', folder: '' })
+  const [draft, setDraft] = React.useState({ title: '', body: '', tags: '', folder: '', reminder_at: '' })
   const [tabs, setTabs] = React.useState([])
   const [q, setQ] = React.useState('')
   const [tagFilter, setTagFilter] = React.useState('')
@@ -31,7 +31,7 @@ export default function Notepad() {
     if (!row) return
     skipSave.current = true
     setActiveId(row.id)
-    setDraft({ title: row.title, body: row.body, tags: row.tags, folder: row.folder || '' })
+    setDraft({ title: row.title, body: row.body, tags: row.tags, folder: row.folder || '', reminder_at: row.reminder_at || '' })
     setTabs((ts) => {
       const next = ts.includes(row.id) ? ts : [...ts, row.id].slice(-8)
       localStorage.setItem('nootbad.tabs', JSON.stringify(next))
@@ -62,14 +62,30 @@ export default function Notepad() {
     if (!activeId) return
     if (skipSave.current) { skipSave.current = false; return }
     const timer = setTimeout(() => {
-      run('UPDATE notes SET title = ?, body = ?, tags = ?, folder = ?, updated_at = ? WHERE id = ?',
-        [draft.title, draft.body, draft.tags, draft.folder, nowISO(), activeId])
+      run('UPDATE notes SET title = ?, body = ?, tags = ?, folder = ?, reminder_at = ?, updated_at = ? WHERE id = ?',
+        [draft.title, draft.body, draft.tags, draft.folder, draft.reminder_at || '', nowISO(), activeId])
       refresh()
       setFlash(true)
       setTimeout(() => setFlash(false), 1100)
     }, 500)
     return () => clearTimeout(timer)
   }, [draft, activeId, refresh])
+
+  const toLocal = (iso) => {
+    if (!iso) return ''
+    const d = new Date(iso)
+    if (isNaN(d.getTime())) return ''
+    const p2 = (n) => String(n).padStart(2, '0')
+    return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + 'T' + p2(d.getHours()) + ':' + p2(d.getMinutes())
+  }
+
+  const setReminder = (local) => {
+    if (!activeId) return
+    const iso = local ? new Date(local).toISOString() : ''
+    run('UPDATE notes SET reminder_at = ?, reminder_done = 0 WHERE id = ?', [iso, activeId])
+    setDraft((d) => ({ ...d, reminder_at: iso }))
+    refresh()
+  }
 
   const createNote = () => {
     const ts = nowISO()
@@ -87,7 +103,7 @@ export default function Notepad() {
     setTabs(nextTabs)
     localStorage.setItem('nootbad.tabs', JSON.stringify(nextTabs))
     if (rows.length) select(rows[0])
-    else { setActiveId(null); setDraft({ title: '', body: '', tags: '', folder: '' }) }
+    else { setActiveId(null); setDraft({ title: '', body: '', tags: '', folder: '', reminder_at: '' }) }
   }
 
   const closeTab = (id) => {
@@ -97,7 +113,7 @@ export default function Notepad() {
     if (activeId === id) {
       const row = next.length ? one('SELECT * FROM notes WHERE id = ?', [next[next.length - 1]]) : null
       if (row) select(row)
-      else { setActiveId(null); setDraft({ title: '', body: '', tags: '', folder: '' }) }
+      else { setActiveId(null); setDraft({ title: '', body: '', tags: '', folder: '', reminder_at: '' }) }
     }
   }
 
@@ -212,6 +228,9 @@ export default function Notepad() {
               <span className="muted" style={{ display: 'flex', alignItems: 'center' }}><TagIcon size={14} /></span>
               {parseTags(draft.tags).map((tg) => <span key={tg} className="chip tag">#{tg}</span>)}
               <input className="tag-input" placeholder={t('tags')} value={draft.tags} onChange={(e) => setDraft({ ...draft, tags: e.target.value })} />
+              <span className="muted" style={{ display: 'flex', alignItems: 'center' }}><ClockIcon size={14} /></span>
+              <input className="rem-input" type="datetime-local" dir="ltr" title={lang === 'ar' ? 'تذكير على الملاحظة' : 'Note reminder'}
+                value={toLocal(draft.reminder_at)} onChange={(e) => setReminder(e.target.value)} />
             </div>
             {preview
               ? <div className="md-view scroll" dangerouslySetInnerHTML={{ __html: renderMarkdown(draft.body) }} />

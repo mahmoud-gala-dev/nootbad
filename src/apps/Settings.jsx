@@ -1,6 +1,6 @@
 import React from 'react'
 import { useApp } from '../ctx.jsx'
-import { run, exportDatabase, importDatabase, storageStats, idbKeys, idbDel, persistNow } from '../db.js'
+import { run, exportDatabase, importDatabase, exportAll, importAll, storageStats, idbKeys, idbDel, persistNow } from '../db.js'
 import { makeSnapshot, listSnapshots, restoreSnapshot, downloadSnapshot, lastBackup, canUseFolder, pickBackupFolder, backupFolderName, forgetBackupFolder } from '../backup.js'
 import { hasPassword, setPassword, clearPassword } from '../lock.js'
 import { SunIcon, MoonIcon, DownloadIcon, UploadIcon, TrashIcon, SettingsIcon, CheckIcon, BackupIcon, LockGlyph } from '../icons.jsx'
@@ -19,6 +19,7 @@ export default function Settings() {
   const [pw2, setPw2] = React.useState('')
   const [idle, setIdle] = React.useState(() => localStorage.getItem('nootbad.idle') || '15')
   const fileRef = React.useRef(null)
+  const fullRef = React.useRef(null)
 
   const refresh = React.useCallback(async () => {
     setStats(storageStats())
@@ -31,6 +32,36 @@ export default function Settings() {
   React.useEffect(() => { refresh() }, [refresh])
 
   const flash = (m) => { setMsg(m); setTimeout(() => setMsg(''), 2500) }
+
+  const exportFull = async () => {
+    flash(lang === 'ar' ? 'بنجهز ملف كامل…' : 'packing everything…')
+    try {
+      const dump = await exportAll()
+      const blob = new Blob([JSON.stringify(dump)], { type: 'application/json' })
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = 'nootbad-full-' + new Date().toISOString().slice(0, 10) + '.json'
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+      flash((lang === 'ar' ? 'اتصدّر كل حاجة · ' : 'exported · ') + formatBytes(blob.size) + ' · ' + (dump.counts.blobs) + (lang === 'ar' ? ' ملف' : ' files'))
+    } catch (e) {
+      flash((lang === 'ar' ? 'فشل التصدير: ' : 'export failed: ') + (e.message || ''))
+    }
+  }
+
+  const importFull = async (file) => {
+    if (!file) return
+    try {
+      const text = await file.text()
+      const obj = JSON.parse(text)
+      flash(lang === 'ar' ? 'بينستورد…' : 'importing…')
+      await importAll(obj)
+      flash(lang === 'ar' ? 'تم الاستيراد، جاري إعادة التحميل…' : 'imported, reloading…')
+      setTimeout(() => location.reload(), 800)
+    } catch (e) {
+      flash((lang === 'ar' ? 'الملف مش مناسب: ' : 'bad file: ') + (e.message || ''))
+    }
+  }
 
   const exportDb = async () => {
     await persistNow()
@@ -140,6 +171,9 @@ export default function Settings() {
           <button className="btn" onClick={exportDb}><DownloadIcon size={15} /> {t('exportDb')}</button>
           <button className="btn" onClick={() => fileRef.current && fileRef.current.click()}><UploadIcon size={15} /> {t('importDb')}</button>
           <input ref={fileRef} type="file" accept=".sqlite,.db,.sqlite3,application/x-sqlite3" hidden onChange={(e) => importDb(e.target.files[0])} />
+          <button className="btn" onClick={exportFull}><DownloadIcon size={15} /> {lang === 'ar' ? 'تصدير كل البيانات (ملف واحد)' : 'Export everything (one file)'}</button>
+          <button className="btn" onClick={() => fullRef.current && fullRef.current.click()}><UploadIcon size={15} /> {lang === 'ar' ? 'استيراد الملف الكامل' : 'Import full file'}</button>
+          <input ref={fullRef} type="file" accept=".json,application/json" hidden onChange={(e) => importFull(e.target.files[0])} />
           {msg && <span className="ok-msg"><CheckIcon size={13} /> {msg}</span>}
         </div>
         <div className="small muted" style={{ marginBottom: 8 }}>

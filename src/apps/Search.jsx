@@ -1,72 +1,125 @@
 import React from 'react'
 import { useApp } from '../ctx.jsx'
 import { all } from '../db.js'
-import { SearchIcon, NotepadIcon, ImageIcon, LinkIcon, FilmIcon, MicIcon, TagIcon } from '../icons.jsx'
+import { SearchIcon, NotepadIcon, ImageIcon, LinkIcon, FilmIcon, MicIcon } from '../icons.jsx'
 import { formatBytes, formatTime } from '../recorder.js'
 import { fmtShort } from '../fmt.js'
+
+const KINDS = ['note', 'audio', 'screen', 'image', 'link']
 
 export default function Search() {
   const { t, openItem, lang } = useApp()
   const [q, setQ] = React.useState('')
   const [scope, setScope] = React.useState('all')
+  const [sel, setSel] = React.useState(0)
+  const listRef = React.useRef(null)
 
   const results = React.useMemo(() => {
     const query = q.trim().toLowerCase()
     if (!query) return []
     const out = []
+    const hit = (s) => (s || '').toLowerCase().includes(query)
     if (scope === 'all' || scope === 'notes') {
       for (const n of all('SELECT * FROM notes ORDER BY updated_at DESC')) {
-        if ((n.title + ' ' + n.body + ' ' + n.tags + ' ' + (n.folder || '')).toLowerCase().includes(query)) {
-          out.push({ kind: 'note', id: n.id, title: n.title || t('untitled'), sub: (n.folder ? n.folder + ' · ' : '') + n.body.slice(0, 90), meta: fmtShort(n.updated_at), Icon: NotepadIcon })
+        if (hit(n.title) || hit(n.body) || hit(n.tags) || hit(n.folder)) {
+          out.push({
+            kind: 'note', id: n.id, app: 'notepad', Icon: NotepadIcon,
+            title: n.title || t('untitled'),
+            sub: (n.folder ? n.folder + ' · ' : '') + (n.body || '').replace(/\s+/g, ' ').slice(0, 110),
+            meta: fmtShort(n.updated_at), where: [n.title, n.body, n.tags, n.folder].some((x) => hit(x)) ? 'text' : '',
+          })
         }
       }
     }
     if (scope === 'all' || scope === 'media') {
-      for (const m of all("SELECT * FROM media ORDER BY id DESC")) {
-        const hay = (m.name + ' ' + m.note + ' ' + m.tags + ' ' + (m.transcript || '')).toLowerCase()
-        if (hay.includes(query)) {
+      for (const m of all("SELECT * FROM media WHERE kind != 'image' ORDER BY id DESC")) {
+        const inTranscript = hit(m.transcript)
+        if (hit(m.name) || hit(m.note) || hit(m.tags) || inTranscript) {
           out.push({
-            kind: m.kind, id: m.id, title: m.name || t('untitled'),
-            sub: m.note || m.transcript || '',
-            meta: m.duration ? formatTime(m.duration) + ' · ' + formatBytes(m.size) : formatBytes(m.size),
-            Icon: m.kind === 'image' ? ImageIcon : m.kind === 'audio' ? MicIcon : FilmIcon,
+            kind: m.kind, id: m.id, app: m.kind === 'audio' ? 'audio' : 'screen',
+            Icon: m.kind === 'audio' ? MicIcon : FilmIcon,
+            title: m.name || t('untitled'),
+            sub: inTranscript && m.transcript ? (lang === 'ar' ? 'من النص: ' : 'transcript: ') + m.transcript.slice(0, 110) : (m.note || ''),
+            meta: (m.duration ? formatTime(m.duration) + ' · ' : '') + formatBytes(m.size),
+            inTranscript,
+          })
+        }
+      }
+    }
+    if (scope === 'all' || scope === 'images') {
+      for (const m of all("SELECT * FROM media WHERE kind = 'image' ORDER BY id DESC")) {
+        if (hit(m.name) || hit(m.note) || hit(m.tags)) {
+          out.push({
+            kind: 'image', id: m.id, app: 'images', Icon: ImageIcon,
+            title: m.name || t('untitled'), sub: [m.note, m.tags].filter(Boolean).join(' · '),
+            meta: formatBytes(m.size),
           })
         }
       }
     }
     if (scope === 'all' || scope === 'links') {
       for (const l of all('SELECT * FROM links ORDER BY id DESC')) {
-        if ((l.title + ' ' + l.url + ' ' + l.tags + ' ' + l.note + ' ' + (l.category || '')).toLowerCase().includes(query)) {
-          out.push({ kind: 'link', id: l.id, title: l.title || l.url, sub: l.note || l.url, meta: l.platform, Icon: LinkIcon })
+        const inSnapshot = hit(l.snapshot)
+        if (hit(l.title) || hit(l.url) || hit(l.tags) || hit(l.note) || hit(l.category) || inSnapshot) {
+          out.push({
+            kind: 'link', id: l.id, app: 'links', Icon: LinkIcon,
+            title: l.title || l.url,
+            sub: (l.note || l.url) + (l.category ? ' · ' + l.category : ''),
+            meta: l.platform, inSnapshot,
+          })
         }
       }
     }
     return out
-  }, [q, scope, t])
+  }, [q, scope, t, lang])
 
-  const groups = results.reduce((acc, r) => { (acc[r.kind] = acc[r.kind] || []).push(r); return acc }, {})
+  const groups = React.useMemo(() => {
+    const map = {}
+    for (const r of results) (map[r.kind] = map[r.kind] || []).push(r)
+    return KINDS.filter((k) => map[k] && map[k].length).map((k) => [k, map[k]])
+  }, [results])
+
+  const flat = React.useMemo(() => groups.flatMap(([, list]) => list), [groups])
+
+  React.useEffect(() => { setSel(0) }, [q, scope])
+  React.useEffect(() => {
+    const el = listRef.current && listRef.current.querySelector('.result-row.sel')
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' })
+  }, [sel])
+
+  const open = (r) => r && openItem(r.app, r)
+
+  const onKey = (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setSel((i) => Math.min(flat.length - 1, i + 1)) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((i) => Math.max(0, i - 1)) }
+    else if (e.key === 'Enter') { e.preventDefault(); open(flat[sel]) }
+    else if (e.key === 'Escape') { if (q) { e.stopPropagation(); setQ('') } }
+  }
+
   const kindLabel = { note: t('notepad'), image: t('images'), audio: t('audio'), screen: t('screen'), link: t('links') }
+  let idx = -1
 
   return (
     <div className="pane grow">
       <div className="pad" style={{ borderBottom: '1px solid var(--border)', display: 'grid', gap: 8 }}>
         <div style={{ position: 'relative' }}>
           <span style={{ position: 'absolute', insetInlineStart: 11, top: 11, color: 'var(--muted)' }}><SearchIcon size={17} /></span>
-          <input autoFocus className="input search-input" style={{ paddingInlineStart: 34, fontSize: 15, padding: '11px 14px', paddingInlineStart: 34 }}
-            placeholder={lang === 'ar' ? 'ابحث في كل حاجة: ملاحظات، صور، روابط، تسجيلات…' : 'Search everything…'}
-            value={q} onChange={(e) => setQ(e.target.value)} />
+          <input autoFocus className="input search-input" style={{ paddingInlineStart: 34, fontSize: 15, padding: '11px 14px' }}
+            placeholder={lang === 'ar' ? 'ابحث في الملاحظات والتسجيلات ونصوصها والروابط والصور…' : 'Search notes, recordings, transcripts, links, images…'}
+            value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} />
         </div>
-        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-          {[['all', t('all')], ['notes', t('notepad')], ['media', t('savedItems')], ['links', t('linksShort')]].map(([k, label]) => (
+        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center' }}>
+          {[['all', t('all')], ['notes', t('notepad')], ['media', lang === 'ar' ? 'التسجيلات' : 'Recordings'], ['images', t('images')], ['links', t('linksShort')]].map(([k, label]) => (
             <button key={k} className={'chip' + (scope === k ? '' : ' tag')} style={{ border: 0, cursor: 'pointer', opacity: scope === k ? 1 : .65 }}
               onClick={() => setScope(k)}>{label}</button>
           ))}
           <span className="grow" />
+          <span className="search-hint">{lang === 'ar' ? '↑↓ تنقل · Enter يفتح' : '↑↓ move · Enter opens'}</span>
           <span className="small muted">{results.length} {t('items')}</span>
         </div>
       </div>
 
-      <div className="grow scroll pad">
+      <div className="grow scroll pad" ref={listRef}>
         {!q.trim() && (
           <div className="empty">
             <SearchIcon size={30} />
@@ -75,20 +128,25 @@ export default function Search() {
           </div>
         )}
         {q.trim() && results.length === 0 && <div className="empty"><SearchIcon size={26} /><span>{lang === 'ar' ? 'مفيش نتائج' : 'No results'}</span></div>}
-        {Object.entries(groups).map(([kind, list]) => (
+        {groups.map(([kind, list]) => (
           <div key={kind} style={{ marginBottom: 14 }}>
             <div className="small muted" style={{ marginBottom: 6 }}>{kindLabel[kind] || kind} ({list.length})</div>
             <div style={{ display: 'grid', gap: 6 }}>
-              {list.map((r) => (
-                <button key={kind + r.id} className="result-row" onClick={() => openItem(r.kind === 'note' ? 'notepad' : r.kind === 'link' ? 'links' : r.kind === 'image' ? 'images' : r.kind === 'audio' ? 'audio' : 'screen', r)}>
-                  <span className="iconbtn" style={{ border: 0 }}><r.Icon size={15} /></span>
-                  <span className="grow" style={{ minWidth: 0 }}>
-                    <div className="res-title">{r.title}</div>
-                    <div className="res-sub">{r.sub}</div>
-                  </span>
-                  <span className="small muted mono" dir="ltr">{r.meta}</span>
-                </button>
-              ))}
+              {list.map((r) => {
+                idx += 1
+                const i = idx
+                return (
+                  <button key={kind + '-' + r.id} className={'result-row' + (sel === i ? ' sel' : '')}
+                    onMouseEnter={() => setSel(i)} onClick={() => open(r)}>
+                    <span className="iconbtn" style={{ border: 0 }}><r.Icon size={15} /></span>
+                    <span className="grow" style={{ minWidth: 0 }}>
+                      <div className="res-title">{r.title}</div>
+                      <div className="res-sub">{r.sub}</div>
+                    </span>
+                    <span className="small muted mono" dir="ltr">{r.meta}</span>
+                  </button>
+                )
+              })}
             </div>
           </div>
         ))}

@@ -1,6 +1,7 @@
 import React from 'react'
 import { useApp } from '../ctx.jsx'
-import { CopyIcon } from '../icons.jsx'
+import { CopyIcon, SparkIcon } from '../icons.jsx'
+import { askAI, providerSummary } from '../ai.js'
 import { all, run, idbGet, idbSet, idbDel, nowISO } from '../db.js'
 import { fmtShort } from '../fmt.js'
 import { buildStream, createRecorder, drawWave, formatTime, formatBytes } from '../recorder.js'
@@ -12,6 +13,8 @@ export default function AudioRecorder() {
   const [recording, setRecording] = React.useState(false)
   const [elapsed, setElapsed] = React.useState(0)
   const [error, setError] = React.useState('')
+  const [sumBusy, setSumBusy] = React.useState(null)
+  const [sumMsg, setSumMsg] = React.useState('')
   const [transcribe, setTranscribe] = React.useState(false)
   const [liveText, setLiveText] = React.useState('')
   const transcriptRef = React.useRef('')
@@ -127,6 +130,22 @@ export default function AudioRecorder() {
     setTimeout(() => URL.revokeObjectURL(a.href), 4000)
   }
 
+  const summarize = async (item) => {
+    if (!item.transcript) { setSumMsg(lang === 'ar' ? 'مفيش نص للتلخيص' : 'no transcript'); return }
+    if (!providerSummary()) { setSumMsg(lang === 'ar' ? 'ظبّط مزوّد في "مفاتيح الذكاء" الأول' : 'configure a provider in AI Console first'); return }
+    setSumBusy(item.id)
+    setSumMsg('')
+    const out = await askAI('لخص النص ده في 5 نقاط قصيرة بالعربي:\n\n' + item.transcript.slice(0, 8000), { maxTokens: 400 })
+    setSumBusy(null)
+    if (out.ok) {
+      run('UPDATE media SET summary = ? WHERE id = ?', [out.text, item.id])
+      refresh()
+      setSumMsg((lang === 'ar' ? 'اتلخص بواسطة ' : 'summarised by ') + out.provider + ' · ' + out.ms + 'ms')
+    } else {
+      setSumMsg((lang === 'ar' ? 'التلخيص فشل: ' : 'summary failed: ') + (out.error || '') + (lang === 'ar' ? ' — النص الأصلي موجود زي ما هو' : ' — transcript kept'))
+    }
+  }
+
   const remove = async (item) => {
     if (!confirm(t('confirmDelete'))) return
     await idbDel('blobs', item.blob_key)
@@ -183,6 +202,7 @@ export default function AudioRecorder() {
           )}
         </div>
         <div className="pad small muted" style={{ paddingBottom: 6 }}>{t('recordings')} ({library.length})</div>
+        {sumMsg && <div className="small" style={{ padding: '0 14px 6px', color: 'var(--accent)' }}>{sumMsg}</div>}
         <div className="rec-list grow scroll">
           {library.length === 0 && <div className="empty small">{t('noRecordings')}</div>}
           {library.map((item) => (
@@ -191,11 +211,14 @@ export default function AudioRecorder() {
               <span className="grow" style={{ minWidth: 0 }}>
                 <div className="nm">{item.name}</div>
                 <div className="small muted mono">{formatTime(item.duration)} · {formatBytes(item.size)}</div>
-                {item.transcript ? (
+                {item.summary ? (
+                  <div className="sum-line" title={item.summary}>{item.summary}</div>
+                ) : item.transcript ? (
                   <div className="tr-line" title={item.transcript}>{item.transcript}</div>
                 ) : null}
               </span>
-              {item.transcript ? <button className="iconbtn" title={t('copy')} onClick={() => navigator.clipboard.writeText(item.transcript)}><CopyIcon size={14} /></button> : null}
+              {item.transcript ? <button className="iconbtn" title={t('copy')} onClick={() => navigator.clipboard.writeText(item.summary || item.transcript)}><CopyIcon size={14} /></button> : null}
+              {item.transcript ? <button className="iconbtn" title={lang === 'ar' ? 'تلخيص بالذكاء الاصطناعي' : 'Summarise with AI'} onClick={() => summarize(item)} disabled={sumBusy === item.id}>{sumBusy === item.id ? '…' : <SparkIcon size={14} />}</button> : null}
               <button className="iconbtn" title={t('download')} onClick={() => download(item)}><DownloadIcon size={14} /></button>
               <button className="iconbtn" title={t('delete')} onClick={() => remove(item)}><TrashIcon size={14} /></button>
             </div>

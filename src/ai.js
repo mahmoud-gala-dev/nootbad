@@ -1,0 +1,76 @@
+import { all, run, nowISO } from './db.js'
+import { byPid, resolvedBase } from './providers.js'
+
+function chain() {
+  const rows = all('SELECT * FROM providers')
+  const act = all("SELECT value FROM settings WHERE key = 'ai.active'")
+  const activePid = act.length ? act[0].value : ''
+  const byPidRow = (pid) => rows.find((r) => r.pid === pid)
+  const activeRow = activePid ? byPidRow(activePid) : null
+  const rest = rows.filter((r) => r.pid !== activePid && r.enabled).sort((a, b) => a.chain_pos - b.chain_pos)
+  return (activeRow ? [activeRow, ...rest] : rest)
+}
+
+export function activeProvider() {
+  const act = all("SELECT value FROM settings WHERE key = 'ai.active'")
+  const pid = act.length ? act[0].value : ''
+  if (!pid) return null
+  const row = all('SELECT * FROM providers WHERE pid = ?', [pid])[0]
+  if (!row) return null
+  return { ...row, name: (byPid(pid) || {}).name || pid }
+}
+
+export function providerSummary() {
+  const a = activeProvider()
+  if (!a) return null
+  return { pid: a.pid, name: a.name, model: a.model, hasKey: !!(a.api_key || '').trim() || a.pid === 'ollama' }
+}
+
+export async function askAI(prompt, opts = {}) {
+  const rows = chain().filter((r) => {
+    const def = byPid(r.pid) || {}
+    if (def.needsKey && !(r.api_key || '').trim()) return false
+    if (def.needsAccount && !(r.account_id || '').trim()) return false
+    return !!resolvedBase(r) && !!(r.model || '').trim()
+  })
+  if (!rows.length) return { ok: false, error: 'مفيش مزوّد مجهّز في AI Console', code: 'no_provider' }
+  const attempts = []
+  for (const r of rows) {
+    const def = byPid(r.pid) || {}
+    const base = resolvedBase(r)
+    const key = (r.api_key || '').trim()
+    const headers = { 'Content-Type': 'application/json' }
+    if (key) headers.Authorization = 'Bearer ' + key
+    if (r.pid === 'openrouter') { headers['HTTP-Referer'] = location.origin; headers['X-Title'] = 'Nootbad' }
+    const t0 = performance.now()
+    try {
+      const res = await fetch(base + '/chat/completions', {
+        method: 'POST', headers,
+        body: JSON.stringify({
+          model: r.model,
+          messages: [{ role: 'system', content: opts.system || 'انت مساعد مختصر ودقيق. رد بالعربي.' }, { role: 'user', content: prompt }],
+          max_tokens: opts.maxTokens || 500,
+          temperature: 0.2,
+          stream: false,
+        }),
+      })
+      const ms = Math.round(performance.now() - t0)
+      const text = await res.text()
+      let json = null
+      try { json = JSON.parse(text) } catch (e) {}
+      run('UPDATE providers SET status = ?, last_test = ?, latency = ?, answered_model = ?, last_error = ? WHERE pid = ?',
+        [res.ok ? 'working' : 'failed', nowISO(), ms, (json && json.model) || '', res.ok ? '' : 'HTTP ' + res.status, r.pid])
+      if (!res.ok) {
+        attempts.push({ pid: r.pid, name: def.name || r.pid, code: res.status })
+        if (res.status === 429 || res.status === 401) continue
+        continue
+      }
+      const content = (json && json.choices && json.choices[0] && json.choices[0].message && json.choices[0].message.content) || ''
+      return { ok: true, text: content.trim(), provider: def.name || r.pid, pid: r.pid, model: (json && json.model) || r.model, ms, attempts }
+    } catch (e) {
+      attempts.push({ pid: r.pid, name: def.name || r.pid, code: 0 })
+      run('UPDATE providers SET status = ?, last_test = ?, last_error = ? WHERE pid = ?', ['failed', nowISO(), String(e.message || e), r.pid])
+    }
+  }
+  return { ok: false, error: 'كل المزوّدين فشلوا', code: 'all_failed', attempts }
+}

@@ -1,7 +1,7 @@
 import React from 'react'
 import { useApp } from '../ctx.jsx'
 import { all, run, nowISO } from '../db.js'
-import { LinkIcon, PlusIcon, TrashIcon, ExternalIcon, SearchIcon, TagIcon, FilmIcon, CopyIcon, CloseIcon, DownloadIcon } from '../icons.jsx'
+import { LinkIcon, PlusIcon, TrashIcon, ExternalIcon, SearchIcon, TagIcon, FilmIcon, CopyIcon, CloseIcon, DownloadIcon, PlayIcon } from '../icons.jsx'
 
 const parseTags = (s) => s.split(',').map((x) => x.trim()).filter(Boolean)
 
@@ -107,8 +107,15 @@ export default function LinkSaver() {
   const [copied, setCopied] = React.useState(null)
   const [highlight, setHighlight] = React.useState(null)
   const [viewing, setViewing] = React.useState(null)
+  const [markers, setMarkers] = React.useState([])
+  const [markerFor, setMarkerFor] = React.useState(null)
+  const [mkLabel, setMkLabel] = React.useState('')
+  const [mkTime, setMkTime] = React.useState('')
 
-  const load = () => setItems(all('SELECT * FROM links ORDER BY id DESC'))
+  const load = () => {
+    setItems(all('SELECT * FROM links ORDER BY id DESC'))
+    setMarkers(all('SELECT * FROM markers ORDER BY link_id, t_seconds'))
+  }
   React.useEffect(() => { load() }, [])
   React.useEffect(() => {
     if (pending && pending.appId === 'links' && pending.item && pending.item.kind === 'link') {
@@ -152,6 +159,32 @@ export default function LinkSaver() {
   const copy = async (item) => {
     try { await navigator.clipboard.writeText(item.url); setCopied(item.id); setTimeout(() => setCopied(null), 1400) } catch (e) {}
   }
+
+  const markersOf = (id) => markers.filter((m) => m.link_id === id)
+
+  const parseTime = (v) => {
+    const t = String(v || '').trim()
+    if (!t) return null
+    if (t.includes(':')) {
+      const parts = t.split(':').map((x) => parseInt(x, 10) || 0)
+      return parts.reduce((acc, x) => acc * 60 + x, 0)
+    }
+    const n = parseInt(t, 10)
+    return isNaN(n) ? null : n
+  }
+
+  const jumpUrl = (it, secs) => it.url + (it.url.includes('?') ? '&' : '?') + 't=' + secs
+
+  const addMarker = () => {
+    const secs = parseTime(mkTime)
+    if (!markerFor || secs === null) return
+    run('INSERT INTO markers (link_id, label, t_seconds, created_at) VALUES (?,?,?,?)',
+      [markerFor.id, mkLabel.trim() || (lang === 'ar' ? 'علامة' : 'mark'), secs, nowISO()])
+    setMkLabel(''); setMkTime('')
+    load()
+  }
+
+  const delMarker = (m) => { run('DELETE FROM markers WHERE id = ?', [m.id]); load() }
 
   const cats = [...new Set(items.map((i) => i.category || 'عام'))]
   const filtered = items.filter((it) => {
@@ -224,6 +257,11 @@ export default function LinkSaver() {
                   </div>
                   <div className="acts">
                     <a className="btn sm" href={it.url} target="_blank" rel="noreferrer"><ExternalIcon size={13} /> {t('open')}</a>
+                    {(it.platform === 'youtube' || it.platform === 'short') && (
+                      <button className="btn sm" onClick={() => { setMarkerFor(it); setMkLabel(''); setMkTime('') }}>
+                        {lang === 'ar' ? 'علامات' : 'Markers'}{markersOf(it.id).length ? ' (' + markersOf(it.id).length + ')' : ''}
+                      </button>
+                    )}
                     {it.snapshot ? <button className="btn sm" onClick={() => setViewing(it)}>{lang === 'ar' ? 'النسخة' : 'Snapshot'}</button> : null}
                     <button className="iconbtn" title={t('copy')} onClick={() => copy(it)}>
                       {copied === it.id ? <span style={{ fontSize: 10 }}>✓</span> : <CopyIcon size={13} />}
@@ -236,6 +274,31 @@ export default function LinkSaver() {
           </div>
         )}
       </div>
+
+      {markerFor && (
+        <div className="snap-view">
+          <div className="row">
+            <b className="grow">{lang === 'ar' ? 'علامات الفيديو' : 'Video markers'} · {markerFor.title}</b>
+            <button className="iconbtn" onClick={() => setMarkerFor(null)}><CloseIcon size={14} /></button>
+          </div>
+          <div className="row" style={{ gap: 6 }}>
+            <input className="input" style={{ maxWidth: 160 }} placeholder={lang === 'ar' ? 'الوقت 1:23' : 'time 1:23'} dir="ltr" value={mkTime} onChange={(e) => setMkTime(e.target.value)} />
+            <input className="input grow" placeholder={lang === 'ar' ? 'اسم العلامة' : 'label'} value={mkLabel} onChange={(e) => setMkLabel(e.target.value)} />
+            <button className="btn sm primary" onClick={addMarker} disabled={parseTime(mkTime) === null}><PlusIcon size={13} /> {lang === 'ar' ? 'إضافة' : 'Add'}</button>
+          </div>
+          <div className="grow" style={{ overflow: 'auto', minHeight: 60 }}>
+            {markersOf(markerFor.id).length === 0 && <div className="small muted" style={{ padding: '8px 0' }}>{lang === 'ar' ? 'مفيش علامات لسه. اكتب الوقت والاسم واضغط إضافة.' : 'No markers yet.'}</div>}
+            {markersOf(markerFor.id).map((m) => (
+              <div className="mk-row" key={m.id}>
+                <span className="mk-time" dir="ltr">{Math.floor(m.t_seconds / 60)}:{String(m.t_seconds % 60).padStart(2, '0')}</span>
+                <span className="grow" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.label}</span>
+                <a className="btn sm" href={jumpUrl(markerFor, m.t_seconds)} target="_blank" rel="noreferrer"><PlayIcon size={12} /> {lang === 'ar' ? 'افتح عند' : 'Open at'}</a>
+                <button className="iconbtn" onClick={() => delMarker(m)}><TrashIcon size={13} /></button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {viewing && (
         <div className="snap-view">

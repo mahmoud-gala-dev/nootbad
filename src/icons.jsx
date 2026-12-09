@@ -58,3 +58,16 @@ export const BackupIcon = (p) => (
 export const PenIcon = (p) => (
   <S {...p}><path d="M4 20l1-4.2L15.4 5.4a2 2 0 0 1 2.8 0l1.4 1.4a2 2 0 0 1 0 2.8L9.2 19 5 20Z"/><path d="M14 7l3 3"/></S>
 )
+
+export const SparkIcon = (p) => (
+  <S {...p}><path d="M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9Z"/><path d="M18.5 16.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8Z"/></S>
+)
+export const RefreshIcon = (p) => (
+  <S {...p}><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5.5V11h-5.5"/></S>
+)
+export const ArrowUpIcon = (p) => (
+  <S {...p}><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></S>
+)
+export const ArrowDownIcon = (p) => (
+  <S {...p}><path d="M12 5v14"/><path d="M6 13l6 6 6-6"/></S>
+)

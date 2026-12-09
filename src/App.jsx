@@ -1,13 +1,13 @@
 import React from 'react'
 import { AppCtx } from './ctx.jsx'
 import { makeT } from './i18n.js'
-import { storageStats } from './db.js'
+import { storageStats, all, run } from './db.js'
 import { hasPassword } from './lock.js'
 import { maybeAutoBackup } from './backup.js'
 import LockScreen from './LockScreen.jsx'
 import {
   NotepadIcon, ScreenIcon, MicIcon, ImageIcon, LinkIcon, SettingsIcon, SearchIcon,
-  CloseIcon, MinIcon, MaxIcon, RestoreIcon, SunIcon, MoonIcon, GridIcon, LockGlyph,
+  CloseIcon, MinIcon, MaxIcon, RestoreIcon, SunIcon, MoonIcon, GridIcon, LockGlyph, SparkIcon,
 } from './icons.jsx'
 import Notepad from './apps/Notepad.jsx'
 import ScreenRecorder from './apps/ScreenRecorder.jsx'
@@ -16,6 +16,7 @@ import ImageSaver from './apps/ImageSaver.jsx'
 import LinkSaver from './apps/LinkSaver.jsx'
 import Settings from './apps/Settings.jsx'
 import Search from './apps/Search.jsx'
+import AIConsole from './apps/AIConsole.jsx'
 
 export const APPS = [
   { id: 'search', nameKey: 'searchAll', Icon: SearchIcon, grad: 'g-search', w: 820, h: 600, C: Search },
@@ -24,6 +25,7 @@ export const APPS = [
   { id: 'audio', nameKey: 'audio', Icon: MicIcon, grad: 'g-audio', w: 880, h: 590, C: AudioRecorder },
   { id: 'images', nameKey: 'images', Icon: ImageIcon, grad: 'g-image', w: 940, h: 640, C: ImageSaver },
   { id: 'links', nameKey: 'links', Icon: LinkIcon, grad: 'g-link', w: 980, h: 640, C: LinkSaver },
+  { id: 'ai', nameKey: 'aiConsole', Icon: SparkIcon, grad: 'g-ai', w: 1000, h: 680, C: AIConsole },
   { id: 'settings', nameKey: 'settings', Icon: SettingsIcon, grad: 'g-settings', w: 760, h: 580, C: Settings },
 ]
 
@@ -212,6 +214,7 @@ export default function App() {
       const k = (e.key || '').toLowerCase()
       if ((e.ctrlKey || e.metaKey) && k === 'k') { e.preventDefault(); openApp('search'); return }
       if ((e.ctrlKey || e.metaKey) && k === 'd') { e.preventDefault(); showDesktop(); return }
+      if ((e.ctrlKey || e.metaKey) && /^[1-9]$/.test(e.key)) { const a = APPS[Number(e.key) - 1]; if (a) { e.preventDefault(); openApp(a.id) } return }
       if (e.altKey && k === 'tab') { e.preventDefault(); cycleWindows(); return }
       if (e.ctrlKey && (e.key === '`' || e.key === '~')) { e.preventDefault(); cycleWindows(); return }
       if (k === 'f1' || (e.shiftKey && e.key === '?')) { e.preventDefault(); setHelpOpen((v) => !v); return }
@@ -231,6 +234,22 @@ export default function App() {
     )
   }
 
+  const [dueNotes, setDueNotes] = React.useState([])
+  React.useEffect(() => {
+    const check = () => {
+      try {
+        const due = all("SELECT id, title, reminder_at FROM notes WHERE reminder_done = 0 AND reminder_at != '' AND reminder_at <= ?", [new Date().toISOString()])
+        setDueNotes(due)
+      } catch (e) {}
+    }
+    check()
+    const i = setInterval(check, 8000)
+    const onVis = () => { if (!document.hidden) check() }
+    document.addEventListener('visibilitychange', onVis)
+    window.addEventListener('focus', check)
+    return () => { clearInterval(i); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('focus', check) }
+  }, [])
+
   const SHORTCUTS = [
     ['Ctrl + K', lang === 'ar' ? 'البحث الشامل' : 'Unified search'],
     ['Ctrl + D', lang === 'ar' ? 'إظهار سطح المكتب / استرجاع النوافذ' : 'Show desktop / restore'],
@@ -238,6 +257,7 @@ export default function App() {
     ['Ctrl + `', lang === 'ar' ? 'تبديل بين النوافذ (بديل)' : 'Switch windows (fallback)'],
     ['F1', lang === 'ar' ? 'قائمة الاختصارات' : 'This shortcut list'],
     ['Esc', lang === 'ar' ? 'إغلاق القوائم' : 'Close menus'],
+    ...APPS.map((a, i) => ['Ctrl + ' + (i + 1), t(a.nameKey)]),
   ]
 
   return (
@@ -269,6 +289,20 @@ export default function App() {
           </div>
           <div className="w-hint">{lang === 'ar' ? 'دبل كليك على أي أيقونة تفتح البرنامج · Ctrl+K للبحث' : 'Double-click an icon · Ctrl+K to search'}</div>
         </div>
+
+        {dueNotes.length > 0 && (
+          <div className="rem-banner" onClick={(e) => e.stopPropagation()}>
+            <span className="rem-dot" />
+            <div className="grow" style={{ minWidth: 0 }}>
+              <b>{lang === 'ar' ? 'تذكير مستحق' : 'Due reminder'}</b>
+              <div className="small" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {dueNotes.map((n) => n.title || (lang === 'ar' ? 'ملاحظة بدون عنوان' : 'Untitled note')).join(' · ')}
+              </div>
+            </div>
+            <button className="btn sm" onClick={() => { openApp('notepad'); setSelected(null) }}>{lang === 'ar' ? 'افتح المفكرة' : 'Open notepad'}</button>
+            <button className="btn sm" onClick={() => { dueNotes.forEach((n) => run('UPDATE notes SET reminder_done = 1 WHERE id = ?', [n.id])); setDueNotes([]) }}>{lang === 'ar' ? 'تم' : 'Done'}</button>
+          </div>
+        )}
 
         {wins.map((w) => (
           <WindowFrame key={w.id} win={w} app={appById(w.appId)} t={t}

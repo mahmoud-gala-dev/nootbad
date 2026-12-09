@@ -101,6 +101,28 @@ CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT
 );
+CREATE TABLE IF NOT EXISTS markers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  link_id INTEGER NOT NULL,
+  label TEXT NOT NULL DEFAULT '',
+  t_seconds INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS providers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  pid TEXT NOT NULL UNIQUE,
+  api_key TEXT NOT NULL DEFAULT '',
+  account_id TEXT NOT NULL DEFAULT '',
+  base_url TEXT NOT NULL DEFAULT '',
+  model TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'untested',
+  last_test TEXT NOT NULL DEFAULT '',
+  last_error TEXT NOT NULL DEFAULT '',
+  latency INTEGER NOT NULL DEFAULT 0,
+  answered_model TEXT NOT NULL DEFAULT '',
+  chain_pos INTEGER NOT NULL DEFAULT 50,
+  enabled INTEGER NOT NULL DEFAULT 0
+);
 `
 
 function ensureColumn(table, name, def) {
@@ -114,6 +136,9 @@ export function migrate() {
   ensureColumn('media', 'transcript', "TEXT NOT NULL DEFAULT ''")
   ensureColumn('links', 'category', "TEXT NOT NULL DEFAULT ''")
   ensureColumn('links', 'snapshot', "TEXT NOT NULL DEFAULT ''")
+  ensureColumn('notes', 'reminder_at', "TEXT NOT NULL DEFAULT ''")
+  ensureColumn('notes', 'reminder_done', "INTEGER NOT NULL DEFAULT 0")
+  ensureColumn('media', 'summary', "TEXT NOT NULL DEFAULT ''")
 }
 
 export async function initDB() {
@@ -183,4 +208,48 @@ export function storageStats() {
 
 export function nowISO() {
   return new Date().toISOString()
+}
+
+const toB64 = (buf) => {
+  const bytes = new Uint8Array(buf)
+  let out = ''
+  const CH = 0x8000
+  for (let i = 0; i < bytes.length; i += CH) out += String.fromCharCode.apply(null, bytes.subarray(i, i + CH))
+  return btoa(out)
+}
+
+const fromB64 = (str) => {
+  const bin = atob(str || '')
+  const out = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+  return out
+}
+
+export async function exportAll() {
+  const keys = await idbKeys('blobs')
+  const blobs = {}
+  for (const k of keys) {
+    const b = await idbGet('blobs', k)
+    if (!b) continue
+    blobs[k] = { type: b.type || '', data: toB64(await b.arrayBuffer()) }
+  }
+  const bytes = db.export()
+  return {
+    app: 'nootbad', version: 1, exported_at: new Date().toISOString(),
+    counts: { blobs: Object.keys(blobs).length },
+    db: toB64(bytes), blobs,
+  }
+}
+
+export async function importAll(obj) {
+  if (!obj || obj.app !== 'nootbad' || !obj.db) throw new Error('مش ملف نسخة احتياطية من نوتباد')
+  db.close()
+  db = new SQL.Database(fromB64(obj.db))
+  db.run(SCHEMA)
+  migrate()
+  await persistNow()
+  for (const k of Object.keys(obj.blobs || {})) {
+    const v = obj.blobs[k]
+    await idbSet('blobs', k, new Blob([fromB64(v.data)], { type: v.type || 'application/octet-stream' }))
+  }
 }

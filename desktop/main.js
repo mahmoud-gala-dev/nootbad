@@ -115,6 +115,7 @@ function registerHotkey() {
     try {
       if (globalShortcut.register(combo, toggleCapture)) {
         registeredHotkey = combo
+        console.log('[nootbad] hotkey=' + combo)
         return combo
       }
     } catch (e) {}
@@ -164,6 +165,7 @@ if (!gotLock) {
     ipcMain.handle('capture:close', () => { if (captureWindow) captureWindow.hide() })
     ipcMain.on('capture:ack', (_e, id) => {
       writeQueue(readQueue().filter((i) => i.id !== id))
+      console.log('[nootbad] acked=' + id + ' queue=' + readQueue().length)
     })
     ipcMain.on('capture:ready', () => flushQueue())
     ipcMain.handle('app:info', () => ({
@@ -175,6 +177,15 @@ if (!gotLock) {
     }))
 
     app.on('activate', () => { if (mainWindow) mainWindow.show() })
+
+    if (process.env.NOOTBAD_CAPTURE_TEST === '1') {
+      setTimeout(() => {
+        const item = enqueue('ملاحظة من الاختصار العام ' + new Date().toISOString())
+        console.log('[nootbad] queued=' + item.id)
+        if (mainWindow) mainWindow.webContents.send('nootbad:capture', [item])
+      }, 7000)
+      setTimeout(() => { console.log('[nootbad] queue_after=' + readQueue().length); app.isQuitting = true; app.quit() }, 14000)
+    }
   })
 
   app.on('will-quit', () => { globalShortcut.unregisterAll() })

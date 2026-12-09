@@ -1,5 +1,6 @@
 import React from 'react'
 import { useApp } from '../ctx.jsx'
+import { CopyIcon } from '../icons.jsx'
 import { all, run, idbGet, idbSet, idbDel, nowISO } from '../db.js'
 import { fmtShort } from '../fmt.js'
 import { buildStream, createRecorder, formatTime, formatBytes } from '../recorder.js'
@@ -12,6 +13,11 @@ export default function ScreenRecorder() {
   const [recording, setRecording] = React.useState(false)
   const [elapsed, setElapsed] = React.useState(0)
   const [error, setError] = React.useState('')
+  const [transcribe, setTranscribe] = React.useState(false)
+  const [liveText, setLiveText] = React.useState('')
+  const transcriptRef = React.useRef('')
+  const recognitionRef = React.useRef(null)
+  const canTranscribe = !!(window.SpeechRecognition || window.webkitSpeechRecognition)
   const [preview, setPreview] = React.useState(null)
   const [library, setLibrary] = React.useState([])
   const videoRef = React.useRef(null)
@@ -57,8 +63,8 @@ export default function ScreenRecorder() {
         const key = 'media-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
         await idbSet('blobs', key, blob)
         const name = (lang === 'ar' ? 'تسجيل شاشة ' : 'Screen recording ') + fmtShort(Date.now())
-        run('INSERT INTO media (kind, name, note, tags, mime, blob_key, size, duration, created_at) VALUES (?,?,?,?,?,?,?,?,?)',
-          ['screen', name, '', '', blob.type, key, blob.size, duration, nowISO()])
+        run('INSERT INTO media (kind, name, note, tags, mime, blob_key, size, duration, transcript, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+          ['screen', name, '', '', blob.type, key, blob.size, duration, transcriptRef.current, nowISO()])
         const url = URL.createObjectURL(blob)
         setPreview({ url, name, size: blob.size, duration })
         refresh()
@@ -66,6 +72,28 @@ export default function ScreenRecorder() {
         sessionRef.current = null
       }
       recorder.rec.start(1000)
+      transcriptRef.current = ''
+      setLiveText('')
+      if (transcribe && canTranscribe) {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition
+        const recog = new SR()
+        recog.lang = lang === 'ar' ? 'ar-EG' : 'en-US'
+        recog.continuous = true
+        recog.interimResults = true
+        recog.onresult = (ev) => {
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            if (ev.results[i].isFinal) {
+              const piece = (ev.results[i][0].transcript || '').trim()
+              if (piece) {
+                transcriptRef.current = (transcriptRef.current + ' ' + piece).trim()
+                setLiveText(transcriptRef.current)
+              }
+            }
+          }
+        }
+        recog.onerror = () => {}
+        try { recog.start(); recognitionRef.current = recog } catch (e) {}
+      }
       setRecording(true)
       setElapsed(0)
       timerRef.current = setInterval(() => setElapsed((Date.now() - startedAt) / 1000), 250)
@@ -78,6 +106,7 @@ export default function ScreenRecorder() {
   }
 
   const stop = () => {
+    if (recognitionRef.current) { try { recognitionRef.current.stop() } catch (e) {} recognitionRef.current = null }
     clearInterval(timerRef.current)
     setRecording(false)
     if (sessionRef.current) sessionRef.current.recorder.rec.stop()
@@ -140,6 +169,18 @@ export default function ScreenRecorder() {
             <span>{t('systemAudio')}</span>
             <button className={'toggle' + (sys ? ' on' : '')} onClick={() => setSys(!sys)} disabled={recording} />
           </div>
+          <div className="switch">
+            <span>
+              {lang === 'ar' ? 'تحويل الكلام لنص' : 'Live transcript'}
+              {!canTranscribe && <span className="small muted"> ({lang === 'ar' ? 'غير مدعوم هنا' : 'unsupported'})</span>}
+            </span>
+            <button className={'toggle' + (transcribe ? ' on' : '')} onClick={() => setTranscribe(!transcribe)} disabled={recording || !canTranscribe} />
+          </div>
+          {transcribe && canTranscribe && (
+            <div className="small muted" style={{ marginBottom: 8, maxHeight: 64, overflow: 'auto', lineHeight: 1.6 }}>
+              {liveText || (lang === 'ar' ? 'بيسمع ويحوّل…' : 'listening…')}
+            </div>
+          )}
           {error && <div className="err" style={{ marginBottom: 8 }}>{error}</div>}
           {recording ? (
             <button className="btn danger" style={{ width: '100%', justifyContent: 'center' }} onClick={stop}>
@@ -162,7 +203,11 @@ export default function ScreenRecorder() {
               <span className="grow" style={{ minWidth: 0 }}>
                 <div className="nm">{item.name}</div>
                 <div className="small muted mono">{formatTime(item.duration)} · {formatBytes(item.size)}</div>
+                {item.transcript ? (
+                  <div className="tr-line" title={item.transcript}>{item.transcript}</div>
+                ) : null}
               </span>
+              {item.transcript ? <button className="iconbtn" title={t('copy')} onClick={() => navigator.clipboard.writeText(item.transcript)}><CopyIcon size={14} /></button> : null}
               <button className="iconbtn" title={t('download')} onClick={() => download(item)}><DownloadIcon size={14} /></button>
               <button className="iconbtn" title={t('delete')} onClick={() => remove(item)}><TrashIcon size={14} /></button>
             </div>

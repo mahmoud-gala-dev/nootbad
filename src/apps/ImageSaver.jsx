@@ -1,7 +1,8 @@
 import React from 'react'
 import { useApp } from '../ctx.jsx'
 import { all, run, idbGet, idbSet, idbDel, nowISO } from '../db.js'
-import { ImageIcon, UploadIcon, TrashIcon, DownloadIcon, PlusIcon, TagIcon, CloseIcon, SearchIcon } from '../icons.jsx'
+import { ImageIcon, UploadIcon, TrashIcon, DownloadIcon, PlusIcon, TagIcon, CloseIcon, SearchIcon, PenIcon } from '../icons.jsx'
+import Annotator from '../annotate.jsx'
 import { formatBytes } from '../recorder.js'
 import { fmtDate } from '../fmt.js'
 
@@ -15,6 +16,7 @@ export default function ImageSaver() {
   const [q, setQ] = React.useState('')
   const [editing, setEditing] = React.useState(null)
   const [draft, setDraft] = React.useState({ note: '', tags: '' })
+  const [annotating, setAnnotating] = React.useState(null)
   const fileRef = React.useRef(null)
 
   const load = React.useCallback(async () => {
@@ -131,6 +133,7 @@ export default function ImageSaver() {
               <div className="img-card" key={it.id} onClick={() => openEdit(it)}>
                 {urls[it.id] ? <img src={urls[it.id]} alt={it.name} /> : <div className="empty small">…</div>}
                 <div className="tools" onClick={(e) => e.stopPropagation()}>
+                  <button className="iconbtn" title={lang === 'ar' ? 'تعليق على الصورة' : 'Annotate'} onClick={() => setAnnotating(it)}><PenIcon size={13} /></button>
                   <button className="iconbtn" title={t('download')} onClick={() => download(it)}><DownloadIcon size={13} /></button>
                   <button className="iconbtn" title={t('delete')} onClick={() => remove(it)}><TrashIcon size={13} /></button>
                 </div>
@@ -140,6 +143,21 @@ export default function ImageSaver() {
           </div>
         )}
       </div>
+
+      {annotating && urls[annotating.id] && (
+        <Annotator
+          src={urls[annotating.id]}
+          onCancel={() => setAnnotating(null)}
+          onSave={async (blob) => {
+            const key = 'media-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
+            await idbSet('blobs', key, blob)
+            run('INSERT INTO media (kind, name, note, tags, mime, blob_key, size, duration, created_at) VALUES (?,?,?,?,?,?,?,?,?)',
+              ['image', (annotating.name || 'image') + (lang === 'ar' ? ' — مشروحة' : ' — annotated'), annotating.note, annotating.tags, 'image/png', key, blob.size, null, nowISO()])
+            setAnnotating(null)
+            load()
+          }}
+        />
+      )}
 
       {editing && (
         <div className="lightbox" onClick={(e) => e.stopPropagation()}>
@@ -169,6 +187,7 @@ export default function ImageSaver() {
             </div>
             <div className="row" style={{ marginTop: 'auto' }}>
               <button className="btn primary grow" style={{ justifyContent: 'center' }} onClick={saveEdit}>{t('saveItem')}</button>
+              <button className="iconbtn" title={lang === 'ar' ? 'تعليق' : 'Annotate'} onClick={() => { setAnnotating(editing); setEditing(null) }}><PenIcon size={15} /></button>
               <button className="iconbtn" title={t('download')} onClick={() => download(editing)}><DownloadIcon size={15} /></button>
               <button className="iconbtn" title={t('delete')} onClick={() => remove(editing)}><TrashIcon size={15} /></button>
             </div>

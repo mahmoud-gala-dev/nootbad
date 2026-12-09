@@ -1,9 +1,18 @@
 import React from 'react'
 import { useApp } from '../ctx.jsx'
 import { all, run, nowISO } from '../db.js'
-import { LinkIcon, PlusIcon, TrashIcon, ExternalIcon, SearchIcon, TagIcon, FilmIcon, CopyIcon } from '../icons.jsx'
+import { LinkIcon, PlusIcon, TrashIcon, ExternalIcon, SearchIcon, TagIcon, FilmIcon, CopyIcon, CloseIcon, DownloadIcon } from '../icons.jsx'
 
 const parseTags = (s) => s.split(',').map((x) => x.trim()).filter(Boolean)
+
+const CATS = [
+  ['برمجة', /code|coding|javascript|python|react|node|api|github|programming|developer|css|html|sql|tailwind|برمج|كود/i],
+  ['ذكاء اصطناعي', /ai\b|llm|gpt|neural|machine learning|deep learning|prompt|ذكاء/i],
+  ['تصميم', /design|figma|ui\b|ux\b|typography|color|تصميم/i],
+  ['تعليم', /course|tutorial|learn|lesson|درس|كورس|شرح|تعلم/i],
+  ['أعمال', /business|marketing|seo|sales|startup|freelanc|تسويق|أعمال/i],
+  ['ترفيه', /music|movie|funny|game|comedy|ترفيه|أغاني|فيلم/i],
+]
 
 function detectPlatform(url) {
   const u = url.toLowerCase()
@@ -18,6 +27,14 @@ function detectPlatform(url) {
   return 'web'
 }
 
+function categorize(title, url, platform) {
+  const hay = (title || '') + ' ' + (url || '')
+  for (const [name, re] of CATS) if (re.test(hay)) return name
+  if (platform === 'github') return 'برمجة'
+  if (['youtube', 'short', 'reel', 'tiktok'].includes(platform)) return 'ترفيه'
+  return 'عام'
+}
+
 function youtubeId(url) {
   const m = url.match(/(?:v=|\/embed\/|youtu\.be\/|\/shorts\/|\/live\/)([A-Za-z0-9_-]{6,})/)
   return m ? m[1] : null
@@ -26,33 +43,21 @@ function youtubeId(url) {
 async function fetchMeta(url) {
   const platform = detectPlatform(url)
   const meta = { platform, title: '', author: '', thumb: '', description: '' }
-  // 1) noembed (CORS friendly, covers YouTube, Vimeo, some others)
   try {
     const r = await fetch('https://noembed.com/embed?url=' + encodeURIComponent(url), { mode: 'cors' })
     if (r.ok) {
       const j = await r.json()
-      if (!j.error) {
-        meta.title = j.title || ''
-        meta.author = j.author_name || ''
-        meta.thumb = j.thumbnail_url || ''
-      }
+      if (!j.error) { meta.title = j.title || ''; meta.author = j.author_name || ''; meta.thumb = j.thumbnail_url || '' }
     }
   } catch (e) {}
-  // 2) YouTube oEmbed direct
   if (!meta.title && (platform === 'youtube' || platform === 'short')) {
     try {
       const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(url), { mode: 'cors' })
-      if (r.ok) {
-        const j = await r.json()
-        meta.title = j.title || ''
-        meta.author = j.author_name || ''
-        meta.thumb = j.thumbnail_url || ''
-      }
+      if (r.ok) { const j = await r.json(); meta.title = j.title || ''; meta.author = j.author_name || ''; meta.thumb = j.thumbnail_url || '' }
     } catch (e) {}
     const id = youtubeId(url)
     if (!meta.thumb && id) meta.thumb = 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg'
   }
-  // 3) microlink for platforms without oEmbed (Facebook reels, Instagram, TikTok)
   if (!meta.title && ['facebook', 'reel', 'instagram', 'tiktok'].includes(platform)) {
     try {
       const r = await fetch('https://api.microlink.io/?meta=true&url=' + encodeURIComponent(url), { mode: 'cors' })
@@ -69,18 +74,28 @@ async function fetchMeta(url) {
     } catch (e) {}
   }
   if (!meta.title) {
-    try {
-      const u = new URL(url)
-      meta.title = u.hostname.replace(/^www\./, '') + u.pathname
-    } catch (e) {
-      meta.title = url
-    }
+    try { const u = new URL(url); meta.title = u.hostname.replace(/^www\./, '') + u.pathname } catch (e) { meta.title = url }
   }
   return meta
 }
 
+async function fetchSnapshot(url) {
+  const ctrl = new AbortController()
+  const t = setTimeout(() => ctrl.abort(), 9000)
+  try {
+    const r = await fetch('https://r.jina.ai/' + url, { signal: ctrl.signal })
+    if (!r.ok) return ''
+    const text = await r.text()
+    return text.replace(/^Title:.*$/m, '').trim().slice(0, 20000)
+  } catch (e) {
+    return ''
+  } finally {
+    clearTimeout(t)
+  }
+}
+
 export default function LinkSaver() {
-  const { t, pending, clearPending } = useApp()
+  const { t, pending, clearPending, lang } = useApp()
   const [url, setUrl] = React.useState('')
   const [note, setNote] = React.useState('')
   const [tags, setTags] = React.useState('')
@@ -88,8 +103,10 @@ export default function LinkSaver() {
   const [msg, setMsg] = React.useState('')
   const [items, setItems] = React.useState([])
   const [q, setQ] = React.useState('')
+  const [cat, setCat] = React.useState('')
   const [copied, setCopied] = React.useState(null)
   const [highlight, setHighlight] = React.useState(null)
+  const [viewing, setViewing] = React.useState(null)
 
   const load = () => setItems(all('SELECT * FROM links ORDER BY id DESC'))
   React.useEffect(() => { load() }, [])
@@ -110,14 +127,17 @@ export default function LinkSaver() {
     setMsg('')
     try {
       const meta = await fetchMeta(target)
-      run('INSERT INTO links (url, platform, title, author, thumb, description, note, tags, created_at) VALUES (?,?,?,?,?,?,?,?,?)',
-        [target, meta.platform, meta.title, meta.author, meta.thumb, meta.description, note, tags, nowISO()])
+      const category = categorize(meta.title, target, meta.platform)
+      setMsg(lang === 'ar' ? 'بنجيب نسخة نصية…' : 'Saving page snapshot…')
+      const snapshot = await fetchSnapshot(target)
+      run('INSERT INTO links (url, platform, title, author, thumb, description, note, tags, category, snapshot, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+        [target, meta.platform, meta.title, meta.author, meta.thumb, meta.description, note, tags, category, snapshot, nowISO()])
       setUrl(''); setNote(''); setTags('')
-      setMsg(t('linkAdded'))
-      setTimeout(() => setMsg(''), 2000)
+      setMsg(snapshot ? (lang === 'ar' ? 'اتحفظ + نسخة نصية' : 'Saved with snapshot') : (lang === 'ar' ? 'اتحفظ (مفيش نسخة نصية)' : 'Saved (no snapshot)'))
+      setTimeout(() => setMsg(''), 3000)
       load()
     } catch (e) {
-      setMsg(t('permissionDenied'))
+      setMsg(lang === 'ar' ? 'حصل خطأ' : 'Something failed')
     } finally {
       setBusy(false)
     }
@@ -130,14 +150,15 @@ export default function LinkSaver() {
   }
 
   const copy = async (item) => {
-    try {
-      await navigator.clipboard.writeText(item.url)
-      setCopied(item.id)
-      setTimeout(() => setCopied(null), 1400)
-    } catch (e) {}
+    try { await navigator.clipboard.writeText(item.url); setCopied(item.id); setTimeout(() => setCopied(null), 1400) } catch (e) {}
   }
 
-  const filtered = items.filter((it) => !q || (it.title + ' ' + it.url + ' ' + it.tags + ' ' + it.note).toLowerCase().includes(q.toLowerCase()))
+  const cats = [...new Set(items.map((i) => i.category || 'عام'))]
+  const filtered = items.filter((it) => {
+    const okQ = !q || (it.title + ' ' + it.url + ' ' + it.tags + ' ' + it.note + ' ' + (it.category || '')).toLowerCase().includes(q.toLowerCase())
+    const okCat = !cat || (it.category || 'عام') === cat
+    return okQ && okCat
+  })
 
   return (
     <div className="pane grow">
@@ -165,11 +186,16 @@ export default function LinkSaver() {
         </div>
       </div>
 
-      <div className="pad" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <div className="grow" style={{ position: 'relative' }}>
+      <div className="pad" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className="grow" style={{ position: 'relative', minWidth: 160 }}>
           <span style={{ position: 'absolute', insetInlineStart: 9, top: 9, color: 'var(--muted)' }}><SearchIcon size={15} /></span>
           <input className="input" style={{ paddingInlineStart: 30 }} placeholder={t('search')} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
+        <button className="chip" style={{ border: 0, cursor: 'pointer', opacity: cat === '' ? 1 : .6 }} onClick={() => setCat('')}>{t('all')}</button>
+        {cats.map((c) => (
+          <button key={c} className="chip tag" style={{ border: 0, cursor: 'pointer', opacity: cat === c ? 1 : .6 }}
+            onClick={() => setCat(cat === c ? '' : c)}>{c}</button>
+        ))}
         <span className="small muted">{items.length} {t('items')}</span>
       </div>
 
@@ -186,6 +212,10 @@ export default function LinkSaver() {
                   {!it.thumb && <LinkIcon size={22} />}
                 </a>
                 <div className="body">
+                  <div className="row" style={{ gap: 5 }}>
+                    <span className="cat-chip">{it.category || 'عام'}</span>
+                    {it.snapshot ? <span className="chip" style={{ fontSize: 10, padding: '2px 6px' }}>{lang === 'ar' ? 'نسخة نصية' : 'snapshot'}</span> : null}
+                  </div>
                   <div className="ttl">{it.title || it.url}</div>
                   {it.author && <div className="au">{it.author}</div>}
                   {it.note && <div className="small">{it.note}</div>}
@@ -194,6 +224,7 @@ export default function LinkSaver() {
                   </div>
                   <div className="acts">
                     <a className="btn sm" href={it.url} target="_blank" rel="noreferrer"><ExternalIcon size={13} /> {t('open')}</a>
+                    {it.snapshot ? <button className="btn sm" onClick={() => setViewing(it)}>{lang === 'ar' ? 'النسخة' : 'Snapshot'}</button> : null}
                     <button className="iconbtn" title={t('copy')} onClick={() => copy(it)}>
                       {copied === it.id ? <span style={{ fontSize: 10 }}>✓</span> : <CopyIcon size={13} />}
                     </button>
@@ -205,6 +236,21 @@ export default function LinkSaver() {
           </div>
         )}
       </div>
+
+      {viewing && (
+        <div className="snap-view">
+          <div className="row">
+            <b className="grow">{viewing.title}</b>
+            <button className="iconbtn" onClick={() => setViewing(null)}><CloseIcon size={14} /></button>
+          </div>
+          <div className="small muted">{viewing.url}</div>
+          <div className="snap-text">{viewing.snapshot}</div>
+          <div className="row">
+            <button className="btn sm" onClick={() => { navigator.clipboard.writeText(viewing.snapshot || '') }}><CopyIcon size={13} /> {t('copy')}</button>
+            <button className="btn sm" onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([viewing.snapshot], { type: 'text/plain' })); a.download = 'snapshot.txt'; a.click() }}><DownloadIcon size={13} /> {t('download')}</button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

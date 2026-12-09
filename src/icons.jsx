@@ -47,3 +47,10 @@ export const FilmIcon = (p) => (<S {...p}><rect x="3" y="5" width="18" height="1
 export const GridIcon = (p) => (<S {...p}><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></S>)
 export const CheckIcon = (p) => (<S {...p} sw={2.2}><path d="M5 12.5 9.5 17 19 6.5"/></S>)
 export const ClockIcon = (p) => (<S {...p}><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></S>)
+
+export const LockGlyph = (p) => (
+  <S {...p}><rect x="4.5" y="10.5" width="15" height="10" rx="2.4"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><circle cx="12" cy="15.5" r="1.3"/></S>
+)
+export const BackupIcon = (p) => (
+  <S {...p}><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5"/><path d="M20 4v4.5h-4.5"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15.5"/><path d="M4 20v-4.5h4.5"/></S>
+)

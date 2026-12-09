@@ -368,3 +368,19 @@ kbd { font-family: inherit; font-size: 11.5px; background: var(--surface-2); bor
 .rec-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rec-row .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rec-row .iconbtn { width: 26px; height: 26px; }
+
+/* ---------- v1.2: lock screen + backup ---------- */
+.lock-screen { position: fixed; inset: 0; display: grid; place-items: center;
+  background: radial-gradient(900px 600px at 30% 10%, #1b2a5c 0%, #05070f 65%); }
+.lock-card { width: 340px; display: grid; gap: 10px; justify-items: center; padding: 26px 22px;
+  background: rgba(18,24,38,.75); border: 1px solid rgba(255,255,255,.1); border-radius: 20px;
+  box-shadow: 0 30px 70px rgba(0,0,0,.5); color: #e9eefb; }
+.lock-icon { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center;
+  background: linear-gradient(150deg, #4f8cff, #8b5cf6); color: #fff; }
+.lock-title { font-size: 19px; font-weight: 700; }
+.lock-sub { font-size: 12.5px; color: #96a3bd; text-align: center; margin-bottom: 4px; }
+.lock-card .input { text-align: center; letter-spacing: 2px; }
+.lock-card .btn { width: 100%; justify-content: center; }
+.backup-row { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border);
+  background: var(--surface-2); border-radius: 10px; padding: 7px 10px; min-width: 0; }
+.backup-row .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

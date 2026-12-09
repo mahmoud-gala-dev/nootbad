@@ -37,3 +37,11 @@ function Root() {
 }
 
 createRoot(document.getElementById('root')).render(<Root />)
+
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__nootPrompt = e })
+
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {})
+  })
+}

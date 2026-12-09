@@ -20,7 +20,7 @@ export function renderMarkdown(src) {
     if (/^###\s+/.test(line)) { out.push('<h3>' + line.slice(4) + '</h3>'); continue }
     if (/^##\s+/.test(line)) { out.push('<h2>' + line.slice(3) + '</h2>'); continue }
     if (/^#\s+/.test(line)) { out.push('<h1>' + line.slice(2) + '</h1>'); continue }
-    if (/^>\s?/.test(line)) { out.push('<blockquote>' + line.replace(/^>\s?/, '') + '</blockquote>'); continue }
+    if (/^&gt;\s?/.test(line)) { out.push('<blockquote>' + line.replace(/^&gt;\s?/, '') + '</blockquote>'); continue }
     if (/^([-*])\s+/.test(line)) { out.push('<li>' + line.replace(/^([-*])\s+/, '') + '</li>'); continue }
     if (/^\d+\.\s+/.test(line)) { out.push('<li>' + line.replace(/^\d+\.\s+/, '') + '</li>'); continue }
     if (/^-{3,}$/.test(line)) { out.push('<hr/>'); continue }

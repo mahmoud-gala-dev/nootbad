@@ -2,9 +2,12 @@ import React from 'react'
 import { AppCtx } from './ctx.jsx'
 import { makeT } from './i18n.js'
 import { storageStats } from './db.js'
+import { hasPassword } from './lock.js'
+import { maybeAutoBackup } from './backup.js'
+import LockScreen from './LockScreen.jsx'
 import {
   NotepadIcon, ScreenIcon, MicIcon, ImageIcon, LinkIcon, SettingsIcon, SearchIcon,
-  CloseIcon, MinIcon, MaxIcon, RestoreIcon, SunIcon, MoonIcon, GridIcon,
+  CloseIcon, MinIcon, MaxIcon, RestoreIcon, SunIcon, MoonIcon, GridIcon, LockGlyph,
 } from './icons.jsx'
 import Notepad from './apps/Notepad.jsx'
 import ScreenRecorder from './apps/ScreenRecorder.jsx'
@@ -113,6 +116,10 @@ export default function App() {
   const [selected, setSelected] = React.useState(null)
   const [pending, setPending] = React.useState(null)
   const [stats, setStats] = React.useState({ notes: 0, media: 0, links: 0 })
+  const [locked, setLocked] = React.useState(false)
+  const lastActivity = React.useRef(Date.now())
+  const lockedRef = React.useRef(false)
+  lockedRef.current = locked
   const now = useClock()
   const t = React.useMemo(() => makeT(lang), [lang])
   const winsRef = React.useRef(wins)
@@ -129,6 +136,25 @@ export default function App() {
     refresh()
     const i = setInterval(refresh, 4000)
     return () => clearInterval(i)
+  }, [])
+
+  // lock + auto backup on boot (mount only)
+  React.useEffect(() => {
+    try { if (hasPassword()) setLocked(true) } catch (e) {}
+    maybeAutoBackup().catch(() => {})
+    const bump = () => { lastActivity.current = Date.now() }
+    window.addEventListener('pointerdown', bump)
+    window.addEventListener('keydown', bump)
+    const idle = setInterval(() => {
+      const mins = Number(localStorage.getItem('nootbad.idle') || 15)
+      if (!mins) return
+      if (hasPassword() && !lockedRef.current && Date.now() - lastActivity.current > mins * 60000) setLocked(true)
+    }, 20000)
+    return () => {
+      window.removeEventListener('pointerdown', bump)
+      window.removeEventListener('keydown', bump)
+      clearInterval(idle)
+    }
   }, [])
 
   const focusWin = React.useCallback((id) => {
@@ -196,6 +222,14 @@ export default function App() {
   }, [openApp, showDesktop, cycleWindows])
 
   const ctx = React.useMemo(() => ({ t, lang, theme, setTheme, setLang, pending, openItem, clearPending }), [t, lang, theme, pending, openItem, clearPending])
+
+  if (locked) {
+    return (
+      <AppCtx.Provider value={ctx}>
+        <LockScreen onUnlock={() => { lastActivity.current = Date.now(); setLocked(false) }} />
+      </AppCtx.Provider>
+    )
+  }
 
   const SHORTCUTS = [
     ['Ctrl + K', lang === 'ar' ? 'البحث الشامل' : 'Unified search'],
@@ -283,6 +317,11 @@ export default function App() {
             <button className="chip-btn" onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} title={t('language')}>
               <GridIcon size={14} /><span>{lang === 'ar' ? 'EN' : 'ع'}</span>
             </button>
+            {hasPassword() && (
+              <button className="chip-btn" onClick={() => setLocked(true)} title={lang === 'ar' ? 'اقفل البرنامج' : 'Lock'}>
+                <LockGlyph size={14} />
+              </button>
+            )}
             <button className="chip-btn" onClick={() => setHelpOpen(true)} title="F1">?</button>
           </div>
           <div className="tb-group">

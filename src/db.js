@@ -2,7 +2,7 @@ import initSqlJs from 'sql.js'
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url'
 
 const IDB_NAME = 'nootbad'
-const IDB_VERSION = 1
+const IDB_VERSION = 2
 const DB_KEY = 'main.sqlite'
 
 let SQL = null
@@ -16,6 +16,7 @@ function openIDB() {
       const d = req.result
       if (!d.objectStoreNames.contains('files')) d.createObjectStore('files')
       if (!d.objectStoreNames.contains('blobs')) d.createObjectStore('blobs')
+      if (!d.objectStoreNames.contains('backups')) d.createObjectStore('backups')
     }
     req.onsuccess = () => resolve(req.result)
     req.onerror = () => reject(req.error)

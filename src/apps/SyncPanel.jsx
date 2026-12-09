@@ -117,7 +117,43 @@ export default function SyncPanel({ lang }) {
           : 'Everything is encrypted on your device first (AES-GCM 256 + PBKDF2); only ciphertext reaches GitHub. The token and passphrase live in the encrypted vault.'}
       </div>
 
-          <div className="form-card small" style={{ display: 'grid', gap: 6 }}>
+      <div className="form-card small" style={{ display: 'grid', gap: 6 }}>
+            <b>{ar ? 'النسخة الاحتياطية التلقائية' : 'Automatic backup'}</b>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <span className="grow">
+                {bk.state === 'no_token' && (ar ? 'مش مفعّلة — محتاجة توكن جيت هاب وكلمة سر تشفير. من غيرهم مفيش حاجة بتترفع.' : 'Not active — needs a GitHub token and an encryption passphrase.')}
+                {bk.state === 'never' && (ar ? 'مفعّلة ومستنية أول رفع.' : 'Active, waiting for the first upload.')}
+                {bk.state === 'due' && (ar ? 'مستحقة — هتترفع أول ما البرنامج يفتح.' : 'Due — uploads next time the app opens.')}
+                {bk.state === 'ok' && (ar ? 'آخر نسخة ناجحة: ' : 'Last successful backup: ') + new Date(bk.last).toLocaleString(ar ? 'ar-EG' : 'en-GB')}
+                {bk.state === 'error' && (ar ? 'آخر محاولة فشلت: ' : 'Last attempt failed: ') + bk.error}
+              </span>
+              <button className="btn sm" onClick={backupNow} disabled={bkBusy}>{bkBusy ? '…' : (ar ? 'ارفع الآن' : 'Back up now')}</button>
+            </div>
+            <span className="muted">{ar ? 'بترفع لوحدها مرة واحدة كل 24 ساعة كتير، ولو فشلت مش بتحاول تاني قبل 10 دقايق.' : 'Runs at most once every 24 hours; after a failure it waits 10 minutes before trying again.'}</span>
+          </div>
+
+      {!unlocked && (
+        <div className="form-card" style={{ display: 'grid', gap: 8, marginBottom: 10 }}>
+          <b className="small">{hasVault ? (ar ? 'افتح الخزنة الأول' : 'Unlock the vault first') : (ar ? 'اعمل خزنة مشفرة الأول' : 'Create an encrypted vault first')}</b>
+          <input className="input" type="password" placeholder={ar ? 'كلمة سر الخزنة' : 'vault passphrase'} value={vPass} onChange={(e) => setVPass(e.target.value)} />
+          {!hasVault && <input className="input" type="password" placeholder={ar ? 'تأكيد كلمة السر' : 'confirm passphrase'} value={vPass2} onChange={(e) => setVPass2(e.target.value)} />}
+          <button className="btn primary" disabled={busy === 'vault' || !vPass || (!hasVault && vPass !== vPass2)} onClick={() => doUnlock(!hasVault)}>
+            {hasVault ? (ar ? 'افتح' : 'Unlock') : (ar ? 'اعمل الخزنة' : 'Create vault')}
+          </button>
+          {!hasVault && <span className="small muted">{ar ? 'كلمة السر دي مش بتتحفظ في أي مكان — لو نسيتها المفاتيح بتضيع.' : 'This passphrase is never stored — if you forget it the keys are gone.'}</span>}
+        </div>
+      )}
+
+      {unlocked && (
+        <div style={{ display: 'grid', gap: 8 }}>
+          <div className="row" style={{ gap: 8 }}>
+            <button className="btn sm" onClick={() => setOpen(!open)}>{open ? (ar ? 'اخفي الإعدادات' : 'Hide settings') : (ar ? 'إعدادات المزامنة' : 'Sync settings')}</button>
+            <button className="btn sm" onClick={test} disabled={!token || busy === 'test'}>{busy === 'test' ? '…' : (ar ? 'اختبر التوكن' : 'Test token')}</button>
+            <button className="btn sm" onClick={() => setShowSteps(!showSteps)}>{ar ? 'إزاي أعمل توكن؟' : 'How to make a token'}</button>
+          </div>
+
+          {showSteps && (
+            <div className="form-card small" style={{ display: 'grid', gap: 6 }}>
               <b>{ar ? 'خطوات توكن جيت هاب (مرة واحدة)' : 'GitHub token steps (once)'}</b>
               <div>1. {ar ? 'افتح' : 'Open'} <a href="https://github.com/settings/tokens/new" target="_blank" rel="noreferrer" dir="ltr">github.com/settings/tokens/new <ExternalIcon size={10} /></a></div>
               <div>2. {ar ? 'الاسم: nootbad — الصلاحية: خُد' : 'Note: nootbad — scope: tick'} <b dir="ltr">gist</b> {ar ? 'بس — المدة: 90 يوم' : 'only — expiration: 90 days'}</div>
@@ -150,44 +186,7 @@ export default function SyncPanel({ lang }) {
             </div>
           )}
 
-          <div className="form-card small" style={{ display: 'grid', gap: 6 }}>
-            <b>{ar ? 'النسخة الاحتياطية التلقائية' : 'Automatic backup'}</b>
-            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-              <span className="grow">
-                {bk.state === 'no_token' && (ar ? 'مش مفعّلة — محتاجة توكن جيت هاب وكلمة سر تشفير. من غيرهم مفيش حاجة بتترفع.' : 'Not active — needs a GitHub token and an encryption passphrase.')}
-                {bk.state === 'never' && (ar ? 'مفعّلة ومستنية أول رفع.' : 'Active, waiting for the first upload.')}
-                {bk.state === 'due' && (ar ? 'مستحقة — هتترفع أول ما البرنامج يفتح.' : 'Due — uploads next time the app opens.')}
-                {bk.state === 'ok' && (ar ? 'آخر نسخة ناجحة: ' : 'Last successful backup: ') + new Date(bk.last).toLocaleString(ar ? 'ar-EG' : 'en-GB')}
-                {bk.state === 'error' && (ar ? 'آخر محاولة فشلت: ' : 'Last attempt failed: ') + bk.error}
-              </span>
-              <button className="btn sm" onClick={backupNow} disabled={bkBusy}>{bkBusy ? '…' : (ar ? 'ارفع الآن' : 'Back up now')}</button>
-            </div>
-            <span className="muted">{ar ? 'بترفع لوحدها مرة واحدة كل 24 ساعة كتير، ولو فشلت مش بتحاول تاني قبل 10 دقايق.' : 'Runs at most once every 24 hours; after a failure it waits 10 minutes before trying again.'}</span>
-          </div>
-
-
-      {!unlocked && (
-        <div className="form-card" style={{ display: 'grid', gap: 8, marginBottom: 10 }}>
-          <b className="small">{hasVault ? (ar ? 'افتح الخزنة الأول' : 'Unlock the vault first') : (ar ? 'اعمل خزنة مشفرة الأول' : 'Create an encrypted vault first')}</b>
-          <input className="input" type="password" placeholder={ar ? 'كلمة سر الخزنة' : 'vault passphrase'} value={vPass} onChange={(e) => setVPass(e.target.value)} />
-          {!hasVault && <input className="input" type="password" placeholder={ar ? 'تأكيد كلمة السر' : 'confirm passphrase'} value={vPass2} onChange={(e) => setVPass2(e.target.value)} />}
-          <button className="btn primary" disabled={busy === 'vault' || !vPass || (!hasVault && vPass !== vPass2)} onClick={() => doUnlock(!hasVault)}>
-            {hasVault ? (ar ? 'افتح' : 'Unlock') : (ar ? 'اعمل الخزنة' : 'Create vault')}
-          </button>
-          {!hasVault && <span className="small muted">{ar ? 'كلمة السر دي مش بتتحفظ في أي مكان — لو نسيتها المفاتيح بتضيع.' : 'This passphrase is never stored — if you forget it the keys are gone.'}</span>}
-        </div>
-      )}
-
-      {unlocked && (
-        <div style={{ display: 'grid', gap: 8 }}>
-          <div className="row" style={{ gap: 8 }}>
-            <button className="btn sm" onClick={() => setOpen(!open)}>{open ? (ar ? 'اخفي الإعدادات' : 'Hide settings') : (ar ? 'إعدادات المزامنة' : 'Sync settings')}</button>
-            <button className="btn sm" onClick={test} disabled={!token || busy === 'test'}>{busy === 'test' ? '…' : (ar ? 'اختبر التوكن' : 'Test token')}</button>
-            <button className="btn sm" onClick={() => setShowSteps(!showSteps)}>{ar ? 'إزاي أعمل توكن؟' : 'How to make a token'}</button>
-          </div>
-
-          {showSteps && (
-            {msg && <span className="ok-msg"><CheckIcon size={13} /> {msg}</span>}
+          {msg && <span className="ok-msg"><CheckIcon size={13} /> {msg}</span>}
           {err && <span className="small" style={{ color: 'var(--danger, #f87171)' }}>{err}</span>}
         </div>
       )}

@@ -2,7 +2,8 @@ import React from 'react'
 import { useApp } from '../ctx.jsx'
 import { all, run, nowISO } from '../db.js'
 import { PROVIDERS, SUGGESTED, LEGACY_MODELS, byPid, pingProvider, listModels, resolvedBase } from '../providers.js'
-import { SparkIcon, RefreshIcon, CheckIcon, CloseIcon, TrashIcon, ExternalIcon, ArrowUpIcon, ArrowDownIcon, PlusIcon, ClockIcon } from '../icons.jsx'
+import { SparkIcon, RefreshIcon, CheckIcon, CloseIcon, TrashIcon, ExternalIcon, ArrowUpIcon, ArrowDownIcon, PlusIcon, ClockIcon, LockGlyph } from '../icons.jsx'
+import { vaultExists, vaultUnlocked, createVault, unlockVault, lockVault, encryptText, isEncrypted } from '../vault.js'
 
 const mask = (k) => (!k ? '' : k.length <= 8 ? '••••' + k.slice(-2) : k.slice(0, 4) + '••••••' + k.slice(-4))
 
@@ -32,6 +33,12 @@ export default function AIConsole() {
   const [chainBusy, setChainBusy] = React.useState(false)
   const [chainLog, setChainLog] = React.useState(null)
   const [showSuggested, setShowSuggested] = React.useState(false)
+  const [vOpen, setVOpen] = React.useState(false)
+  const [vMode, setVMode] = React.useState('unlock')
+  const [vPass, setVPass] = React.useState('')
+  const [vPass2, setVPass2] = React.useState('')
+  const [vErr, setVErr] = React.useState('')
+  const [vTick, setVTick] = React.useState(0)
 
   const load = () => setRows(all('SELECT * FROM providers'))
   const loadActive = () => {
@@ -166,6 +173,19 @@ export default function AIConsole() {
             )}
           </div>
         )}
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <span className={'ai-badge ' + (vaultUnlocked() ? 'ok' : '')} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+            <LockGlyph size={12} /> {vaultUnlocked() ? (ar ? 'الخزنة مفتوحة' : 'vault unlocked') : vaultExists() ? (ar ? 'الخزنة مقفولة' : 'vault locked') : (ar ? 'مفيش خزنة' : 'no vault')}
+          </span>
+          {vaultUnlocked() ? (
+            <button className="btn sm" onClick={() => { lockVault(); setVTick(vTick + 1) }}>{ar ? 'اقفل الخزنة' : 'Lock vault'}</button>
+          ) : (
+            <button className="btn sm primary" onClick={() => { setVMode(vaultExists() ? 'unlock' : 'create'); setVOpen(true); setVPass(''); setVPass2(''); setVErr('') }}>
+              {vaultExists() ? (ar ? 'افتح الخزنة' : 'Unlock vault') : (ar ? 'اعمل خزنة مشفرة' : 'Create encrypted vault')}
+            </button>
+          )}
+          {!vaultExists() && <span className="small muted">{ar ? 'من غير خزنة، المفاتيح بتتخزن نص صريح.' : 'Without a vault keys are stored as plain text.'}</span>}
+        </div>
         <div className="small muted ai-privacy">
           {ar ? 'المفاتيح بتتحفظ على جهازك بس (في قاعدة البيانات المحلية)، ومش مشفرة. مش بتطلع من المتصفح إلا في الطلب اللي بيروح للمزوّد نفسه.'
             : 'Keys are stored only on this device, unencrypted. They leave the browser only in the request to that provider.'}
@@ -207,14 +227,18 @@ export default function AIConsole() {
                   <span>{ar ? 'المفتاح' : 'API key'}</span>
                   {r.api_key ? (
                     <div className="row" style={{ gap: 6 }}>
-                      <code className="ai-mask" dir="ltr">{mask(r.api_key)}</code>
+                      <code className="ai-mask" dir="ltr">{isEncrypted(r.api_key) ? (ar ? '🔒 مشفر' : '🔒 encrypted') : mask(r.api_key)}</code>
                       <button className="iconbtn" title={ar ? 'مسح المفتاح' : 'delete key'} onClick={() => { patch(def.pid, { api_key: '', status: 'untested' }); setMsg((x) => ({ ...x, [def.pid]: '' })) }}><TrashIcon size={13} /></button>
                     </div>
                   ) : (
                     <div className="row" style={{ gap: 6 }}>
                       <input className="input" type="password" dir="ltr" placeholder={def.needsKey ? 'sk-…' : (ar ? 'مش مطلوب' : 'not needed')} value={draft}
                         onChange={(e) => setDrafts((d) => ({ ...d, [def.pid]: e.target.value }))} />
-                      <button className="btn sm" disabled={!draft.trim()} onClick={() => { patch(def.pid, { api_key: draft.trim(), status: 'untested' }); setDrafts((d) => ({ ...d, [def.pid]: '' })) }}>{ar ? 'حفظ' : 'Save'}</button>
+                      <button className="btn sm" disabled={!draft.trim()} onClick={async () => {
+                        const stored = await encryptText(draft.trim())
+                        patch(def.pid, { api_key: stored, status: 'untested' })
+                        setDrafts((d) => ({ ...d, [def.pid]: '' }))
+                      }}>{ar ? 'حفظ' : 'Save'}</button>
                     </div>
                   )}
                 </label>
@@ -273,6 +297,34 @@ export default function AIConsole() {
             </div>
           )
         })}
+
+        {vOpen && (
+          <div className="snap-view" style={{ position: 'absolute', inset: 'auto 12px 12px 12px', maxHeight: '70%' }}>
+            <div className="row">
+              <b className="grow">{vMode === 'create' ? (ar ? 'خزنة جديدة' : 'New vault') : (ar ? 'افتح الخزنة' : 'Unlock vault')}</b>
+              <button className="iconbtn" onClick={() => setVOpen(false)}><CloseIcon size={14} /></button>
+            </div>
+            <div className="small muted">{ar ? 'التشفير AES-GCM بمفتاح مشتق من كلمة السر (PBKDF2). كلمة السر مش بتتخزن، ولو نسيتها المفاتيح المشفرة مش هتتفتح.' : 'AES-GCM with a PBKDF2-derived key. The passphrase is not stored.'}</div>
+            <input className="input" type="password" placeholder={ar ? 'كلمة السر' : 'passphrase'} value={vPass} onChange={(e) => setVPass(e.target.value)} />
+            {vMode === 'create' && <input className="input" type="password" placeholder={ar ? 'تأكيد كلمة السر' : 'confirm'} value={vPass2} onChange={(e) => setVPass2(e.target.value)} />}
+            {vErr && <div className="err small">{vErr}</div>}
+            <div className="row">
+              <button className="btn primary" onClick={async () => {
+                setVErr('')
+                try {
+                  if (vMode === 'create') {
+                    if (vPass !== vPass2) { setVErr(ar ? 'كلمتين السر مش زي بعض' : 'passphrases differ'); return }
+                    await createVault(vPass)
+                  } else {
+                    const ok = await unlockVault(vPass)
+                    if (!ok) { setVErr(ar ? 'كلمة السر غلط' : 'wrong passphrase'); return }
+                  }
+                  setVOpen(false); setVPass(''); setVPass2(''); setVTick(vTick + 1)
+                } catch (e) { setVErr(e.message || 'error') }
+              }}>{vMode === 'create' ? (ar ? 'إنشاء' : 'Create') : (ar ? 'فتح' : 'Unlock')}</button>
+            </div>
+          </div>
+        )}
 
         <div className="ai-suggest">
           <button className="btn sm" onClick={() => setShowSuggested(!showSuggested)}>

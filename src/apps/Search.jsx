@@ -4,6 +4,7 @@ import { all } from '../db.js'
 import { SearchIcon, NotepadIcon, ImageIcon, LinkIcon, FilmIcon, MicIcon } from '../icons.jsx'
 import { formatBytes, formatTime } from '../recorder.js'
 import { fmtShort } from '../fmt.js'
+import { matches } from '../text.js'
 
 const KINDS = ['note', 'audio', 'screen', 'image', 'link']
 
@@ -15,10 +16,10 @@ export default function Search() {
   const listRef = React.useRef(null)
 
   const results = React.useMemo(() => {
-    const query = q.trim().toLowerCase()
+    const query = q.trim()
     if (!query) return []
     const out = []
-    const hit = (s) => (s || '').toLowerCase().includes(query)
+    const hit = (s) => matches(s, q)
     if (scope === 'all' || scope === 'notes') {
       for (const n of all('SELECT * FROM notes ORDER BY updated_at DESC')) {
         if (hit(n.title) || hit(n.body) || hit(n.tags) || hit(n.folder)) {

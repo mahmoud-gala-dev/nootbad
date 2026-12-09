@@ -60,6 +60,8 @@ export const SUGGESTED = [
   { name: 'Cohere', keys: 'https://dashboard.cohere.com/api-keys', base: 'https://api.cohere.ai/compatibility/v1', model: 'command-r-plus-08-2024', note: 'طبقة تجريبية مجانية' },
 ]
 
+import { decryptText } from './vault.js'
+
 export const byPid = (pid) => PROVIDERS.find((p) => p.pid === pid)
 
 export function resolvedBase(row) {
@@ -74,7 +76,8 @@ export async function pingProvider(row) {
   const def = byPid(row.pid) || {}
   const base = resolvedBase(row)
   const model = (row.model || '').trim()
-  const key = (row.api_key || '').trim()
+  let key = ''
+  try { key = (await decryptText((row.api_key || '').trim())).trim() } catch (e) { return { ok: false, code: 0, ms: 0, error: e.message } }
   if (!base) return { ok: false, code: 0, ms: 0, error: 'مفيش base URL' }
   if (!model) return { ok: false, code: 0, ms: 0, error: 'اكتب اسم الموديل الأول' }
   if (def.needsAccount && !(row.account_id || '').trim()) return { ok: false, code: 0, ms: 0, error: 'محتاج Account ID لـ Cloudflare' }
@@ -105,7 +108,7 @@ export async function pingProvider(row) {
 
 export async function listModels(row) {
   const base = resolvedBase(row)
-  const key = (row.api_key || '').trim()
+  const key = (await decryptText((row.api_key || '').trim())).trim()
   if (!base) throw new Error('مفيش base URL')
   const headers = {}
   if (key) headers.Authorization = 'Bearer ' + key

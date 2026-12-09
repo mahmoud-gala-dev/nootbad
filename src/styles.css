@@ -458,3 +458,25 @@ kbd { font-family: inherit; font-size: 11.5px; background: var(--surface-2); bor
 .mk-time { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--accent); min-width: 46px; }
 
 .ai-tip { margin-top: 3px; opacity: .85; line-height: 1.6; }
+
+.g-prompt { background: linear-gradient(150deg, #f472b6, #a855f7); }
+.g-code { background: linear-gradient(150deg, #22d3ee, #0ea5e9); }
+.g-dhikr { background: linear-gradient(150deg, #34d399, #0d9488); }
+.prompt-preview { white-space: pre-wrap; font-size: 12.5px; line-height: 1.8; margin: 0; padding: 10px; border-radius: 10px;
+  background: rgba(0,0,0,.18); border: 1px solid var(--border); max-height: 220px; overflow: auto; }
+.code-view { margin: 0; padding: 12px; border-radius: 10px; background: rgba(0,0,0,.28); border: 1px solid var(--border);
+  overflow: auto; font-size: 12.5px; line-height: 1.7; direction: ltr; text-align: left; }
+.tk-k { color: #93c5fd; } .tk-s { color: #86efac; } .tk-c { color: #94a3b8; font-style: italic; }
+.note-row { position: relative; padding: 9px 12px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.note-row:hover { background: rgba(79,140,255,.08); }
+.note-row.active { background: rgba(79,140,255,.16); }
+.note-row .nm { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dhikr-name { font-size: 26px; font-weight: 700; text-align: center; }
+.dhikr-tap { width: 240px; height: 240px; border-radius: 50%; border: 2px solid rgba(52,211,153,.5);
+  background: radial-gradient(circle at 30% 25%, rgba(52,211,153,.35), rgba(13,148,136,.18)); color: var(--text);
+  display: grid; place-items: center; gap: 2px; cursor: pointer; transition: transform .06s ease; }
+.dhikr-tap:active { transform: scale(.97); }
+.dhikr-count { font-size: 62px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.dhikr-hint { font-size: 11px; color: var(--muted); }
+.dhikr-bar { width: 240px; height: 6px; border-radius: 999px; background: rgba(255,255,255,.12); overflow: hidden; }
+.dhikr-bar span { display: block; height: 100%; background: #34d399; transition: width .2s ease; }

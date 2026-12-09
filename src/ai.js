@@ -1,5 +1,6 @@
 import { all, run, nowISO } from './db.js'
 import { byPid, resolvedBase } from './providers.js'
+import { decryptText } from './vault.js'
 
 function chain() {
   const rows = all('SELECT * FROM providers')
@@ -38,7 +39,8 @@ export async function askAI(prompt, opts = {}) {
   for (const r of rows) {
     const def = byPid(r.pid) || {}
     const base = resolvedBase(r)
-    const key = (r.api_key || '').trim()
+    let key = ''
+    try { key = (await decryptText((r.api_key || '').trim())).trim() } catch (e) { attempts.push({ pid: r.pid, name: def.name || r.pid, code: 'locked' }); continue }
     const headers = { 'Content-Type': 'application/json' }
     if (key) headers.Authorization = 'Bearer ' + key
     if (r.pid === 'openrouter') { headers['HTTP-Referer'] = location.origin; headers['X-Title'] = 'Nootbad' }

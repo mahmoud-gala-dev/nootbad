@@ -6,7 +6,7 @@ import { buildStream, createRecorder, formatTime, formatBytes } from '../recorde
 import { ScreenIcon, StopIcon, PlayIcon, DownloadIcon, TrashIcon, FilmIcon, ClockIcon } from '../icons.jsx'
 
 export default function ScreenRecorder() {
-  const { t, lang } = useApp()
+  const { t, lang, pending, clearPending } = useApp()
   const [mic, setMic] = React.useState(true)
   const [sys, setSys] = React.useState(true)
   const [recording, setRecording] = React.useState(false)
@@ -19,6 +19,13 @@ export default function ScreenRecorder() {
   const timerRef = React.useRef(null)
 
   const refresh = () => setLibrary(all("SELECT * FROM media WHERE kind = 'screen' ORDER BY id DESC"))
+
+  React.useEffect(() => {
+    if (pending && pending.appId === 'screen' && pending.item && pending.item.kind === 'screen') {
+      playSaved(pending.item)
+      clearPending()
+    }
+  }, [pending])
 
   React.useEffect(() => { refresh(); return () => stopEverything() }, [])
 

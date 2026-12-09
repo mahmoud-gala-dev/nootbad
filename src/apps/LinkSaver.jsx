@@ -80,7 +80,7 @@ async function fetchMeta(url) {
 }
 
 export default function LinkSaver() {
-  const { t } = useApp()
+  const { t, pending, clearPending } = useApp()
   const [url, setUrl] = React.useState('')
   const [note, setNote] = React.useState('')
   const [tags, setTags] = React.useState('')
@@ -89,9 +89,17 @@ export default function LinkSaver() {
   const [items, setItems] = React.useState([])
   const [q, setQ] = React.useState('')
   const [copied, setCopied] = React.useState(null)
+  const [highlight, setHighlight] = React.useState(null)
 
   const load = () => setItems(all('SELECT * FROM links ORDER BY id DESC'))
   React.useEffect(() => { load() }, [])
+  React.useEffect(() => {
+    if (pending && pending.appId === 'links' && pending.item && pending.item.kind === 'link') {
+      setHighlight(pending.item.id)
+      setTimeout(() => setHighlight(null), 3000)
+      clearPending()
+    }
+  }, [pending])
 
   const save = async () => {
     const clean = url.trim()
@@ -171,7 +179,7 @@ export default function LinkSaver() {
         ) : (
           <div className="link-grid">
             {filtered.map((it) => (
-              <div className="link-card" key={it.id}>
+              <div className="link-card" key={it.id} style={highlight === it.id ? { outline: '2px solid var(--accent)' } : undefined}>
                 <a className="thumb" href={it.url} target="_blank" rel="noreferrer"
                   style={it.thumb ? { backgroundImage: 'url("' + it.thumb + '")' } : { display: 'grid', placeItems: 'center' }}>
                   <span className="pf">{it.platform}</span>

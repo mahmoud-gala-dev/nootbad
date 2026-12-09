@@ -3,7 +3,7 @@ import { AppCtx } from './ctx.jsx'
 import { makeT } from './i18n.js'
 import { storageStats } from './db.js'
 import {
-  NotepadIcon, ScreenIcon, MicIcon, ImageIcon, LinkIcon, SettingsIcon,
+  NotepadIcon, ScreenIcon, MicIcon, ImageIcon, LinkIcon, SettingsIcon, SearchIcon,
   CloseIcon, MinIcon, MaxIcon, RestoreIcon, SunIcon, MoonIcon, GridIcon,
 } from './icons.jsx'
 import Notepad from './apps/Notepad.jsx'
@@ -12,58 +12,72 @@ import AudioRecorder from './apps/AudioRecorder.jsx'
 import ImageSaver from './apps/ImageSaver.jsx'
 import LinkSaver from './apps/LinkSaver.jsx'
 import Settings from './apps/Settings.jsx'
+import Search from './apps/Search.jsx'
 
 export const APPS = [
-  { id: 'notepad', nameKey: 'notepad', Icon: NotepadIcon, grad: 'g-notepad', w: 940, h: 610, C: Notepad },
+  { id: 'search', nameKey: 'searchAll', Icon: SearchIcon, grad: 'g-search', w: 820, h: 600, C: Search },
+  { id: 'notepad', nameKey: 'notepad', Icon: NotepadIcon, grad: 'g-notepad', w: 980, h: 640, C: Notepad },
   { id: 'screen', nameKey: 'screen', Icon: ScreenIcon, grad: 'g-screen', w: 980, h: 640, C: ScreenRecorder },
-  { id: 'audio', nameKey: 'audio', Icon: MicIcon, grad: 'g-audio', w: 860, h: 580, C: AudioRecorder },
+  { id: 'audio', nameKey: 'audio', Icon: MicIcon, grad: 'g-audio', w: 880, h: 590, C: AudioRecorder },
   { id: 'images', nameKey: 'images', Icon: ImageIcon, grad: 'g-image', w: 940, h: 640, C: ImageSaver },
   { id: 'links', nameKey: 'links', Icon: LinkIcon, grad: 'g-link', w: 980, h: 640, C: LinkSaver },
-  { id: 'settings', nameKey: 'settings', Icon: SettingsIcon, grad: 'g-settings', w: 760, h: 560, C: Settings },
+  { id: 'settings', nameKey: 'settings', Icon: SettingsIcon, grad: 'g-settings', w: 760, h: 580, C: Settings },
 ]
 
 const appById = (id) => APPS.find((a) => a.id === id)
+const geomKey = (id) => 'nootbad.geom.' + id
+
+function loadGeom(app, wins) {
+  try {
+    const g = JSON.parse(localStorage.getItem(geomKey(app.id)) || 'null')
+    if (g && g.w > 300 && g.x > -g.w && g.x < window.innerWidth - 120 && g.y >= 0 && g.y < window.innerHeight - 80) return g
+  } catch (e) {}
+  const small = window.innerWidth < 780
+  const w = small ? Math.min(window.innerWidth - 24, app.w) : app.w
+  const h = small ? Math.min(window.innerHeight - 140, app.h) : app.h
+  const offset = (wins.length % 6) * 26
+  return {
+    w, h,
+    x: small ? 8 : Math.max(12, Math.round((window.innerWidth - w) / 2) + offset - 40),
+    y: small ? 8 : Math.max(12, Math.round((window.innerHeight - h) / 2) - 40 + offset),
+    max: false,
+  }
+}
 
 function useClock() {
   const [now, setNow] = React.useState(new Date())
-  React.useEffect(() => {
-    const i = setInterval(() => setNow(new Date()), 1000)
-    return () => clearInterval(i)
-  }, [])
+  React.useEffect(() => { const i = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(i) }, [])
   return now
 }
 
-function WindowFrame({ win, app, focused, onFocus, onClose, onMin, onMax, t }) {
+function WindowFrame({ win, app, onFocus, onClose, onMin, onMax, onGeom, t }) {
   const [pos, setPos] = React.useState({ x: win.x, y: win.y, w: win.w, h: win.h })
   const dragRef = React.useRef(null)
 
-  React.useEffect(() => {
-    setPos({ x: win.x, y: win.y, w: win.w, h: win.h })
-  }, [win.x, win.y, win.w, win.h])
+  React.useEffect(() => { setPos({ x: win.x, y: win.y, w: win.w, h: win.h }) }, [win.x, win.y, win.w, win.h])
 
   const onPointerDown = (e) => {
     if (e.target.closest('button')) return
     onFocus()
+    const base = { x: pos.x, y: pos.y }
     const startX = e.clientX
     const startY = e.clientY
-    const base = { x: pos.x, y: pos.y }
     dragRef.current = { startX, startY, base }
     const move = (ev) => {
       if (!dragRef.current) return
-      const dx = ev.clientX - dragRef.current.startX
-      const dy = ev.clientY - dragRef.current.startY
-      const maxX = window.innerWidth - 160
-      const maxY = window.innerHeight - 120
+      const dx = ev.clientX - startX
+      const dy = ev.clientY - startY
       setPos((p) => ({
         ...p,
-        x: Math.min(Math.max(-p.w + 160, dragRef.current.base.x + dx), maxX),
-        y: Math.min(Math.max(0, dragRef.current.base.y + dy), maxY),
+        x: Math.min(Math.max(-p.w + 160, base.x + dx), window.innerWidth - 160),
+        y: Math.min(Math.max(0, base.y + dy), window.innerHeight - 120),
       }))
     }
     const up = () => {
       dragRef.current = null
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
+      setPos((p) => { onGeom(p); return p })
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
@@ -71,11 +85,8 @@ function WindowFrame({ win, app, focused, onFocus, onClose, onMin, onMax, t }) {
 
   const App = app.C
   return (
-    <div
-      className={'window' + (win.min ? ' minimized' : '') + (win.max ? ' maxed' : '')}
-      style={{ left: pos.x, top: pos.y, width: pos.w, height: pos.h, zIndex: win.z }}
-      onPointerDown={onFocus}
-    >
+    <div className={'window' + (win.min ? ' minimized' : '') + (win.max ? ' maxed' : '')}
+      style={{ left: pos.x, top: pos.y, width: pos.w, height: pos.h, zIndex: win.z }} onPointerDown={onFocus}>
       <div className="titlebar" onPointerDown={onPointerDown} onDoubleClick={() => onMax(win.id)}>
         <div className={'tb-icon ' + app.grad}><app.Icon size={14} /></div>
         <div className="tb-title">{t(app.nameKey)}</div>
@@ -87,9 +98,7 @@ function WindowFrame({ win, app, focused, onFocus, onClose, onMin, onMax, t }) {
           <button className="tb-btn close" title={t('close')} onClick={() => onClose(win.id)}><CloseIcon size={13} /></button>
         </div>
       </div>
-      <div className="win-body">
-        <App />
-      </div>
+      <div className="win-body"><App /></div>
     </div>
   )
 }
@@ -100,69 +109,111 @@ export default function App() {
   const [wins, setWins] = React.useState([])
   const [zTop, setZTop] = React.useState(10)
   const [startOpen, setStartOpen] = React.useState(false)
+  const [helpOpen, setHelpOpen] = React.useState(false)
   const [selected, setSelected] = React.useState(null)
-  const now = useClock()
+  const [pending, setPending] = React.useState(null)
   const [stats, setStats] = React.useState({ notes: 0, media: 0, links: 0 })
+  const now = useClock()
+  const t = React.useMemo(() => makeT(lang), [lang])
+  const winsRef = React.useRef(wins)
+  winsRef.current = wins
+
+  React.useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem('nootbad.theme', theme) }, [theme])
+  React.useEffect(() => {
+    document.documentElement.lang = lang
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
+    localStorage.setItem('nootbad.lang', lang)
+  }, [lang])
   React.useEffect(() => {
     const refresh = () => setStats(storageStats())
     refresh()
     const i = setInterval(refresh, 4000)
     return () => clearInterval(i)
   }, [])
-  const t = React.useMemo(() => makeT(lang), [lang])
 
-  React.useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    localStorage.setItem('nootbad.theme', theme)
-  }, [theme])
-  React.useEffect(() => {
-    document.documentElement.lang = lang
-    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
-    localStorage.setItem('nootbad.lang', lang)
-  }, [lang])
-
-  const focusWin = (id) => {
+  const focusWin = React.useCallback((id) => {
     setZTop((z) => z + 1)
     setWins((ws) => ws.map((w) => (w.id === id ? { ...w, z: zTop + 1, min: false } : w)))
-  }
+  }, [zTop])
 
-  const openApp = (appId) => {
+  const openApp = React.useCallback((appId) => {
     setStartOpen(false)
     const app = appById(appId)
-    const existing = wins.find((w) => w.appId === appId)
+    const existing = winsRef.current.find((w) => w.appId === appId)
     if (existing) {
       setWins((ws) => ws.map((w) => (w.id === existing.id ? { ...w, min: false, z: zTop + 1 } : w)))
       setZTop((z) => z + 1)
       return
     }
-    const small = window.innerWidth < 780
-    const w = small ? Math.min(window.innerWidth - 24, app.w) : app.w
-    const h = small ? Math.min(window.innerHeight - 140, app.h) : app.h
-    const offset = (wins.length % 6) * 26
-    const x = small ? 8 : Math.max(12, Math.round((window.innerWidth - w) / 2) + offset - 40)
-    const y = small ? 8 : Math.max(12, Math.round((window.innerHeight - h) / 2) - 40 + offset)
+    const g = loadGeom(app, winsRef.current)
     setZTop((z) => z + 1)
-    setWins((ws) => [...ws, { id: 'w' + Date.now() + Math.random().toString(16).slice(2, 6), appId, x, y, w, h, z: zTop + 1, min: false, max: false }])
-  }
+    setWins((ws) => [...ws, {
+      id: 'w' + Date.now() + Math.random().toString(16).slice(2, 6),
+      appId, x: g.x, y: g.y, w: g.w, h: g.h, max: !!g.max, z: zTop + 1, min: false,
+    }])
+  }, [zTop])
+
+  const openItem = React.useCallback((appId, item) => {
+    setPending({ appId, item, ts: Date.now() })
+    openApp(appId)
+  }, [openApp])
+  const clearPending = React.useCallback(() => setPending(null), [])
 
   const closeWin = (id) => setWins((ws) => ws.filter((w) => w.id !== id))
   const minWin = (id) => setWins((ws) => ws.map((w) => (w.id === id ? { ...w, min: true } : w)))
   const maxWin = (id) => setWins((ws) => ws.map((w) => (w.id === id ? { ...w, max: !w.max, z: zTop + 1 } : w)))
+  const saveGeom = (win) => {
+    const app = appById(win.appId)
+    if (app) localStorage.setItem(geomKey(app.id), JSON.stringify({ x: Math.round(win.x), y: Math.round(win.y), w: Math.round(win.w), h: Math.round(win.h) }))
+  }
 
-  const ctx = React.useMemo(() => ({ t, lang, theme, setTheme, setLang }), [t, lang, theme])
+  const showDesktop = React.useCallback(() => {
+    setWins((ws) => {
+      const allMin = ws.length > 0 && ws.every((w) => w.min)
+      return ws.map((w) => ({ ...w, min: !allMin }))
+    })
+  }, [])
+
+  const cycleWindows = React.useCallback(() => {
+    const ws = winsRef.current.filter((w) => !w.min)
+    if (ws.length < 2) return
+    const sorted = [...ws].sort((a, b) => a.z - b.z)
+    focusWin(sorted[0].id)
+  }, [focusWin])
+
+  React.useEffect(() => {
+    const onKey = (e) => {
+      const k = (e.key || '').toLowerCase()
+      if ((e.ctrlKey || e.metaKey) && k === 'k') { e.preventDefault(); openApp('search'); return }
+      if ((e.ctrlKey || e.metaKey) && k === 'd') { e.preventDefault(); showDesktop(); return }
+      if (e.altKey && k === 'tab') { e.preventDefault(); cycleWindows(); return }
+      if (e.ctrlKey && (e.key === '`' || e.key === '~')) { e.preventDefault(); cycleWindows(); return }
+      if (k === 'f1' || (e.shiftKey && e.key === '?')) { e.preventDefault(); setHelpOpen((v) => !v); return }
+      if (k === 'escape') { setStartOpen(false); setHelpOpen(false); return }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [openApp, showDesktop, cycleWindows])
+
+  const ctx = React.useMemo(() => ({ t, lang, theme, setTheme, setLang, pending, openItem, clearPending }), [t, lang, theme, pending, openItem, clearPending])
+
+  const SHORTCUTS = [
+    ['Ctrl + K', lang === 'ar' ? 'البحث الشامل' : 'Unified search'],
+    ['Ctrl + D', lang === 'ar' ? 'إظهار سطح المكتب / استرجاع النوافذ' : 'Show desktop / restore'],
+    ['Alt + Tab', lang === 'ar' ? 'تبديل بين النوافذ' : 'Switch windows'],
+    ['Ctrl + `', lang === 'ar' ? 'تبديل بين النوافذ (بديل)' : 'Switch windows (fallback)'],
+    ['F1', lang === 'ar' ? 'قائمة الاختصارات' : 'This shortcut list'],
+    ['Esc', lang === 'ar' ? 'إغلاق القوائم' : 'Close menus'],
+  ]
 
   return (
     <AppCtx.Provider value={ctx}>
       <div className="desktop" onClick={() => setSelected(null)}>
         <div className="icons-wrap">
           {APPS.map((a) => (
-            <button
-              key={a.id}
-              className={'icon-tile' + (selected === a.id ? ' selected' : '')}
+            <button key={a.id} className={'icon-tile' + (selected === a.id ? ' selected' : '')}
               onDoubleClick={() => openApp(a.id)}
-              onClick={(e) => { e.stopPropagation(); setSelected(a.id) }}
-              onTouchStart={() => setSelected(a.id)}
-            >
+              onClick={(e) => { e.stopPropagation(); setSelected(a.id) }}>
               <span className={'icon-glyph ' + a.grad}><a.Icon size={27} /></span>
               <span className="icon-label">{t(a.nameKey)}</span>
             </button>
@@ -182,25 +233,14 @@ export default function App() {
             <div><b className="mono" dir="ltr">{stats.media}</b><span>{t('mediaShort')}</span></div>
             <div><b className="mono" dir="ltr">{stats.links}</b><span>{t('linksShort')}</span></div>
           </div>
-          <div className="w-hint">{lang === 'ar' ? 'دبل كليك على أي أيقونة تفتح البرنامج' : 'Double-click any icon to open it'}</div>
+          <div className="w-hint">{lang === 'ar' ? 'دبل كليك على أي أيقونة تفتح البرنامج · Ctrl+K للبحث' : 'Double-click an icon · Ctrl+K to search'}</div>
         </div>
 
-        {wins.map((w) => {
-          const app = appById(w.appId)
-          return (
-            <WindowFrame
-              key={w.id}
-              win={w}
-              app={app}
-              focused
-              t={t}
-              onFocus={() => focusWin(w.id)}
-              onClose={closeWin}
-              onMin={minWin}
-              onMax={maxWin}
-            />
-          )
-        })}
+        {wins.map((w) => (
+          <WindowFrame key={w.id} win={w} app={appById(w.appId)} t={t}
+            onFocus={() => focusWin(w.id)} onClose={closeWin} onMin={minWin} onMax={maxWin}
+            onGeom={(p) => saveGeom({ ...w, ...p })} />
+        ))}
 
         {startOpen && (
           <div className="start-menu" onClick={(e) => e.stopPropagation()}>
@@ -215,27 +255,45 @@ export default function App() {
             </div>
             <div className="start-foot">
               <span>{t('tagline')}</span>
-              <span className="mono">SQLite · v1.0</span>
+              <span className="mono">SQLite · v1.1</span>
+            </div>
+          </div>
+        )}
+
+        {helpOpen && (
+          <div className="help-overlay" onClick={() => setHelpOpen(false)}>
+            <div className="help-card" onClick={(e) => e.stopPropagation()}>
+              <div className="row" style={{ marginBottom: 10 }}>
+                <b className="grow">{lang === 'ar' ? 'اختصارات الكيبورد' : 'Keyboard shortcuts'}</b>
+                <button className="iconbtn" onClick={() => setHelpOpen(false)}><CloseIcon size={14} /></button>
+              </div>
+              {SHORTCUTS.map(([k, label]) => (
+                <div key={k} className="help-row"><kbd dir="ltr">{k}</kbd><span>{label}</span></div>
+              ))}
             </div>
           </div>
         )}
 
         <div className="taskbar" onClick={(e) => e.stopPropagation()}>
           <div className="tb-tools">
-            <button className="chip-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-              title={theme === 'dark' ? t('light') : t('dark')}>
+            <button className="chip-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title={theme === 'dark' ? t('light') : t('dark')}>
               {theme === 'dark' ? <SunIcon size={14} /> : <MoonIcon size={14} />}
               <span>{theme === 'dark' ? t('light') : t('dark')}</span>
             </button>
             <button className="chip-btn" onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} title={t('language')}>
               <GridIcon size={14} /><span>{lang === 'ar' ? 'EN' : 'ع'}</span>
             </button>
+            <button className="chip-btn" onClick={() => setHelpOpen(true)} title="F1">?</button>
           </div>
           <div className="tb-group">
             <button className="start-btn" title={t('start')} onClick={() => setStartOpen((v) => !v)}>
               <span className="sq">N</span>
             </button>
-            {APPS.filter((a) => wins.some((w) => w.appId === a.id)).map((a) => {
+            <button className="tb-app" title={t('searchAll')} onClick={() => openApp('search')}>
+              <span className="sq g-search"><SearchIcon size={15} /></span>
+              {wins.some((w) => w.appId === 'search') && <span className="dot" />}
+            </button>
+            {APPS.filter((a) => a.id !== 'search' && wins.some((w) => w.appId === a.id)).map((a) => {
               const w = wins.find((x) => x.appId === a.id)
               return (
                 <button key={a.id} className="tb-app" title={t(a.nameKey)} onClick={() => focusWin(w.id)}>

@@ -102,11 +102,25 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 `
 
+function ensureColumn(table, name, def) {
+  const res = db.exec('PRAGMA table_info(' + table + ')')
+  const names = res.length ? res[0].values.map((v) => v[1]) : []
+  if (!names.includes(name)) db.run('ALTER TABLE ' + table + ' ADD COLUMN ' + name + ' ' + def)
+}
+
+export function migrate() {
+  ensureColumn('notes', 'folder', "TEXT NOT NULL DEFAULT ''")
+  ensureColumn('media', 'transcript', "TEXT NOT NULL DEFAULT ''")
+  ensureColumn('links', 'category', "TEXT NOT NULL DEFAULT ''")
+  ensureColumn('links', 'snapshot', "TEXT NOT NULL DEFAULT ''")
+}
+
 export async function initDB() {
   SQL = await initSqlJs({ locateFile: () => wasmUrl })
   const stored = await idbGet('files', DB_KEY)
   db = stored ? new SQL.Database(new Uint8Array(stored)) : new SQL.Database()
   db.run(SCHEMA)
+  migrate()
   await persistNow()
   return db
 }
@@ -154,6 +168,7 @@ export async function importDatabase(arrayBuffer) {
   db.close()
   db = new SQL.Database(new Uint8Array(arrayBuffer))
   db.run(SCHEMA)
+  migrate()
   await persistNow()
 }
 

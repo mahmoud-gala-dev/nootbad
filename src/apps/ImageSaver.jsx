@@ -8,7 +8,7 @@ import { fmtDate } from '../fmt.js'
 const parseTags = (s) => s.split(',').map((x) => x.trim()).filter(Boolean)
 
 export default function ImageSaver() {
-  const { t, lang } = useApp()
+  const { t, lang, pending, clearPending } = useApp()
   const [items, setItems] = React.useState([])
   const [urls, setUrls] = React.useState({})
   const [over, setOver] = React.useState(false)
@@ -50,6 +50,14 @@ export default function ImageSaver() {
       if (row) openEdit(row)
     }
   }
+
+  React.useEffect(() => {
+    if (pending && pending.appId === 'images' && pending.item && pending.item.kind === 'image') {
+      const row = all('SELECT * FROM media WHERE id = ?', [pending.item.id])[0]
+      if (row) openEdit(row)
+      clearPending()
+    }
+  }, [pending])
 
   const openEdit = (item) => {
     setEditing(item)

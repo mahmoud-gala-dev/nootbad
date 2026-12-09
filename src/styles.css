@@ -310,3 +310,61 @@ html[data-theme='light'] .sidebar { background: rgba(248,250,255,.6); }
   .sidebar { width: 190px; flex-basis: 190px; }
   .window { min-width: 320px; }
 }
+
+/* ---------- v1.1: search, tabs, markdown, help ---------- */
+.g-search { background: linear-gradient(150deg, #38bdf8, #6366f1); }
+.result-row { display: flex; align-items: center; gap: 9px; width: 100%; text-align: start;
+  border: 1px solid var(--border); background: var(--surface-2); border-radius: 10px; padding: 9px 11px; color: var(--text); }
+.result-row:hover { border-color: var(--border-strong); background: rgba(79,140,255,.12); }
+.res-title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; }
+.res-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; }
+
+.tabbar { display: flex; align-items: center; gap: 4px; padding: 6px 8px 0; border-bottom: 1px solid var(--border);
+  overflow-x: auto; scrollbar-width: none; }
+.tabbar::-webkit-scrollbar { display: none; }
+.tab { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 9px 9px 0 0; font-size: 12px;
+  color: var(--muted); border: 1px solid transparent; border-bottom: 0; cursor: pointer; max-width: 170px; white-space: nowrap; }
+.tab:hover { background: var(--surface-2); color: var(--text); }
+.tab.on { background: rgba(79,140,255,.14); color: var(--text); border-color: var(--border); }
+.tab-title { overflow: hidden; text-overflow: ellipsis; max-width: 130px; }
+.tab-x { border: 0; background: transparent; color: inherit; display: grid; place-items: center; opacity: .6; padding: 2px; border-radius: 5px; }
+.tab-x:hover { opacity: 1; background: rgba(127,127,127,.25); }
+.tab-plus { border: 1px solid var(--border); background: transparent; color: var(--muted); width: 24px; height: 24px;
+  border-radius: 7px; display: grid; place-items: center; margin-inline-start: 4px; }
+.tab-plus:hover { color: var(--text); border-color: var(--border-strong); }
+
+.folder-input { width: 92px; background: rgba(79,140,255,.1); border: 1px solid rgba(79,140,255,.25); border-radius: 8px;
+  padding: 4px 8px; font-size: 12px; outline: none; color: var(--text); }
+.folder-input::placeholder { color: var(--muted); }
+
+.md-view { flex: 1; overflow: auto; padding: 14px 18px; font-size: 14.5px; line-height: 1.9; }
+.md-view h1 { font-size: 22px; margin: 10px 0 6px; }
+.md-view h2 { font-size: 18px; margin: 14px 0 6px; }
+.md-view h3 { font-size: 15.5px; margin: 12px 0 4px; }
+.md-view p { margin: 6px 0; }
+.md-view ul, .md-view ol { padding-inline-start: 22px; }
+.md-view li { margin: 3px 0; }
+.md-view code { background: rgba(127,127,127,.22); padding: 1px 5px; border-radius: 5px; font-size: 12.5px; }
+.md-view pre { background: rgba(0,0,0,.35); padding: 10px 12px; border-radius: 10px; overflow: auto; }
+.md-view pre code { background: transparent; padding: 0; }
+.md-view blockquote { border-inline-start: 3px solid var(--accent); margin: 8px 0; padding-inline-start: 10px; color: var(--muted); }
+.md-view a { color: #7fb0ff; }
+.md-view hr { border: 0; border-top: 1px solid var(--border); margin: 12px 0; }
+.md-gap { height: 8px; }
+
+.help-overlay { position: absolute; inset: 0; background: rgba(4,8,18,.6); backdrop-filter: blur(4px); z-index: 960;
+  display: grid; place-items: center; }
+.help-card { width: 420px; max-width: calc(100vw - 40px); background: var(--surface-solid); border: 1px solid var(--border);
+  border-radius: 16px; padding: 16px; box-shadow: var(--shadow); }
+.help-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0;
+  border-bottom: 1px solid var(--border); font-size: 13px; }
+.help-row:last-child { border-bottom: 0; }
+kbd { font-family: inherit; font-size: 11.5px; background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 6px; padding: 3px 7px; color: var(--text); }
+
+.rec-list { overflow-x: hidden; }
+.rec-row { min-width: 0; width: 100%; }
+.rec-row > .grow { min-width: 0; overflow: hidden; }
+.rec-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-row .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-row .iconbtn { width: 26px; height: 26px; }

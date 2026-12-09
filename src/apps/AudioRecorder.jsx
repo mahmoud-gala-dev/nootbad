@@ -6,7 +6,7 @@ import { buildStream, createRecorder, drawWave, formatTime, formatBytes } from '
 import { MicIcon, StopIcon, PlayIcon, DownloadIcon, TrashIcon, ClockIcon } from '../icons.jsx'
 
 export default function AudioRecorder() {
-  const { t, lang } = useApp()
+  const { t, lang, pending, clearPending } = useApp()
   const [sys, setSys] = React.useState(false)
   const [recording, setRecording] = React.useState(false)
   const [elapsed, setElapsed] = React.useState(0)
@@ -19,6 +19,13 @@ export default function AudioRecorder() {
   const stopWave = React.useRef(null)
 
   const refresh = () => setLibrary(all("SELECT * FROM media WHERE kind = 'audio' ORDER BY id DESC"))
+  React.useEffect(() => {
+    if (pending && pending.appId === 'audio' && pending.item && pending.item.kind === 'audio') {
+      playSaved(pending.item)
+      clearPending()
+    }
+  }, [pending])
+
   React.useEffect(() => { refresh(); return () => cleanup() }, [])
 
   const cleanup = () => {

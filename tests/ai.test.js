@@ -75,6 +75,16 @@ describe('AI Console test and fallback', () => {
     expect(r.attempts.length).toBe(2)
   })
 
+  it('surfaces the provider own error message', async () => {
+    addProvider('groq', 10)
+    setSetting('ai.active', 'groq')
+    globalThis.fetch = vi.fn(async () => ({ ok: false, status: 429, text: async () => JSON.stringify({ error: { message: 'Rate limit exceeded for this key' } }) }))
+    const r = await askAI('x')
+    expect(r.ok).toBe(false)
+    expect(r.error).toContain('HTTP 429')
+    expect(r.error).toContain('Rate limit exceeded for this key')
+  })
+
   it('skips a provider that has no key and keeps the active one first', async () => {
     addProvider('groq', 10)
     run("INSERT INTO providers (pid, api_key, account_id, base_url, model, chain_pos, enabled) VALUES ('openrouter','','','', 'm', 20, 1)")

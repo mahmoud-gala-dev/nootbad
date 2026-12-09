@@ -67,7 +67,8 @@ export async function askAI(prompt, opts = {}) {
       run('UPDATE providers SET status = ?, last_test = ?, latency = ?, answered_model = ?, last_error = ? WHERE pid = ?',
         [res.ok ? 'working' : 'failed', nowISO(), ms, (json && json.model) || '', res.ok ? '' : 'HTTP ' + res.status, r.pid])
       if (!res.ok) {
-        attempts.push({ pid: r.pid, name: def.name || r.pid, code: res.status })
+        const apiMsg = (json && json.error && (json.error.message || json.error.code || json.error.type)) || ''
+        attempts.push({ pid: r.pid, name: def.name || r.pid, code: res.status, message: String(apiMsg || '').slice(0, 200) })
         if (res.status === 429 || res.status === 401) continue
         continue
       }
@@ -78,5 +79,9 @@ export async function askAI(prompt, opts = {}) {
       run('UPDATE providers SET status = ?, last_test = ?, last_error = ? WHERE pid = ?', ['failed', nowISO(), String(e.message || e), r.pid])
     }
   }
-  return { ok: false, error: 'كل المزوّدين فشلوا', code: 'all_failed', attempts }
+  const last = attempts.length ? attempts[attempts.length - 1] : null
+  const detail = last
+    ? [last.name, last.code ? 'HTTP ' + last.code : '', last.message].filter(Boolean).join(' · ')
+    : ''
+  return { ok: false, error: detail ? 'كل المزوّدين فشلوا — ' + detail : 'كل المزوّدين فشلوا', code: 'all_failed', attempts }
 }

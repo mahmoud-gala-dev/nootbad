@@ -162,6 +162,7 @@ export function migrate() {
   ensureColumn('notes', 'reminder_at', "TEXT NOT NULL DEFAULT ''")
   ensureColumn('notes', 'reminder_done', "INTEGER NOT NULL DEFAULT 0")
   ensureColumn('media', 'summary', "TEXT NOT NULL DEFAULT ''")
+  ensureColumn('media', 'ocr', "TEXT NOT NULL DEFAULT ''")
 }
 
 export async function initDB() {

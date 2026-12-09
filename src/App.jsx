@@ -20,6 +20,7 @@ import AIConsole from './apps/AIConsole.jsx'
 import Prompts from './apps/Prompts.jsx'
 import Snippets from './apps/Snippets.jsx'
 import Dhikr from './apps/Dhikr.jsx'
+import Brief from './apps/Brief.jsx'
 
 export const APPS = [
   { id: 'search', nameKey: 'searchAll', Icon: SearchIcon, grad: 'g-search', w: 820, h: 600, C: Search },
@@ -29,6 +30,7 @@ export const APPS = [
   { id: 'images', nameKey: 'images', Icon: ImageIcon, grad: 'g-image', w: 940, h: 640, C: ImageSaver },
   { id: 'links', nameKey: 'links', Icon: LinkIcon, grad: 'g-link', w: 980, h: 640, C: LinkSaver },
   { id: 'ai', nameKey: 'aiConsole', Icon: SparkIcon, grad: 'g-ai', w: 1000, h: 680, C: AIConsole },
+  { id: 'brief', nameKey: 'brief', Icon: GridIcon, grad: 'g-brief', w: 780, h: 620, C: Brief },
   { id: 'prompts', nameKey: 'prompts', Icon: SparkIcon, grad: 'g-prompt', w: 940, h: 620, C: Prompts },
   { id: 'snippets', nameKey: 'snippets', Icon: NotepadIcon, grad: 'g-code', w: 940, h: 620, C: Snippets },
   { id: 'dhikr', nameKey: 'dhikr', Icon: MicIcon, grad: 'g-dhikr', w: 820, h: 580, C: Dhikr },
@@ -241,6 +243,15 @@ export default function App() {
   }
 
   const [dueNotes, setDueNotes] = React.useState([])
+  React.useEffect(() => {
+    try {
+      const today = new Date().toISOString().slice(0, 10)
+      if (localStorage.getItem('nootbad.brief.seen') !== today) {
+        localStorage.setItem('nootbad.brief.seen', today)
+        setTimeout(() => openApp('brief'), 1200)
+      }
+    } catch (e) {}
+  }, [])
   React.useEffect(() => {
     const check = () => {
       try {

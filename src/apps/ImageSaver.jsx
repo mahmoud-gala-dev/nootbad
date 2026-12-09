@@ -3,6 +3,7 @@ import { useApp } from '../ctx.jsx'
 import { all, run, idbGet, idbSet, idbDel, nowISO } from '../db.js'
 import { ImageIcon, UploadIcon, TrashIcon, DownloadIcon, PlusIcon, TagIcon, CloseIcon, SearchIcon, PenIcon } from '../icons.jsx'
 import Annotator from '../annotate.jsx'
+import { ocrImage } from '../ocr.js'
 import { formatBytes } from '../recorder.js'
 import { fmtDate } from '../fmt.js'
 
@@ -17,6 +18,30 @@ export default function ImageSaver() {
   const [editing, setEditing] = React.useState(null)
   const [draft, setDraft] = React.useState({ note: '', tags: '' })
   const [annotating, setAnnotating] = React.useState(null)
+  const [ocrBusy, setOcrBusy] = React.useState(null)
+  const [ocrPct, setOcrPct] = React.useState(0)
+  const [ocrMsg, setOcrMsg] = React.useState('')
+
+  const runOcr = async (item) => {
+    setOcrBusy(item.id)
+    setOcrPct(0)
+    setOcrMsg(lang === 'ar' ? 'بنجهز محرك القراءة (أول مرة بينزّل من النت)…' : 'loading OCR engine…')
+    try {
+      const blob = await idbGet('blobs', item.blob_key)
+      if (!blob) throw new Error(lang === 'ar' ? 'الملف مش موجود' : 'blob missing')
+      const text = await ocrImage(blob, (p, st) => {
+        setOcrPct(Math.round((p || 0) * 100))
+        setOcrMsg((lang === 'ar' ? 'بيقرأ الصورة… ' : 'reading… ') + (st || ''))
+      })
+      run('UPDATE media SET ocr = ? WHERE id = ?', [text, item.id])
+      setOcrMsg(text ? (lang === 'ar' ? 'اتقرأ النص وحفظناه — بقى قابل للبحث' : 'text saved, now searchable') : (lang === 'ar' ? 'مفيش نص واضح في الصورة' : 'no clear text found'))
+      load()
+    } catch (e) {
+      setOcrMsg((lang === 'ar' ? 'القراءة فشلت: ' : 'OCR failed: ') + (e.message || '') + (lang === 'ar' ? ' — محتاج نت أول مرة' : ''))
+    } finally {
+      setOcrBusy(null)
+    }
+  }
   const fileRef = React.useRef(null)
 
   const load = React.useCallback(async () => {
@@ -111,6 +136,7 @@ export default function ImageSaver() {
         <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => addFiles(e.target.files)} />
       </div>
 
+      {ocrMsg && <div className="small" style={{ padding: '0 14px 6px', color: 'var(--accent)' }}>{ocrMsg}{ocrBusy ? ' · ' + ocrPct + '%' : ''}</div>}
       <div className="grow scroll pad">
         <div
           className={'dropzone' + (over ? ' over' : '')}
@@ -134,10 +160,14 @@ export default function ImageSaver() {
                 {urls[it.id] ? <img src={urls[it.id]} alt={it.name} /> : <div className="empty small">…</div>}
                 <div className="tools" onClick={(e) => e.stopPropagation()}>
                   <button className="iconbtn" title={lang === 'ar' ? 'تعليق على الصورة' : 'Annotate'} onClick={() => setAnnotating(it)}><PenIcon size={13} /></button>
+                  <button className="iconbtn" title={lang === 'ar' ? 'استخراج النص من الصورة' : 'Extract text (OCR)'} onClick={() => runOcr(it)} disabled={ocrBusy === it.id}>
+                    {ocrBusy === it.id ? <span style={{ fontSize: 9 }} dir="ltr">{ocrPct}%</span> : <SearchIcon size={13} />}
+                  </button>
                   <button className="iconbtn" title={t('download')} onClick={() => download(it)}><DownloadIcon size={13} /></button>
                   <button className="iconbtn" title={t('delete')} onClick={() => remove(it)}><TrashIcon size={13} /></button>
                 </div>
                 <div className="cap">{it.note || it.name || t('untitled')}</div>
+                {it.ocr ? <div className="tr-line" title={it.ocr}>{it.ocr.replace(/\s+/g, ' ').slice(0, 80)}</div> : null}
               </div>
             ))}
           </div>

@@ -37,3 +37,28 @@ export function score(haystack, query) {
   }
   return s
 }
+
+const STOP = new Set(['امتي', 'متي', 'هل', 'ايه', 'كيف', 'ازاي', 'ليه', 'لماذا', 'هو', 'هي', 'في', 'من', 'علي', 'عن', 'مع', 'كان', 'كانت', 'و', 'ثم', 'اكون', 'هت', 'هو', 'اي', 'ايش', 'when', 'what', 'how', 'the', 'a', 'is'])
+
+const PREFIXES = ['وال', 'بال', 'كال', 'فال', 'لل', 'ال', 'هن', 'سن', 'بي', 'يت', 'تن', 'ان', 'است']
+
+function stems(w) {
+  const out = new Set([w])
+  for (const pre of PREFIXES) {
+    if (w.startsWith(pre) && w.length - pre.length >= 3) out.add(w.slice(pre.length))
+  }
+  return [...out]
+}
+
+export function retrieveScore(text, query) {
+  const t = normAr(text)
+  if (!t) return 0
+  const words = normWords(query).filter((w) => !STOP.has(w) && w.length > 1)
+  if (!words.length) return 0
+  let hit = 0
+  for (const w of words) {
+    if (stems(w).some((v) => t.includes(v))) hit += 1
+  }
+  if (!hit) return 0
+  return hit / words.length + hit * 0.01
+}

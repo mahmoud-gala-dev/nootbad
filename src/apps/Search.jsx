@@ -1,10 +1,11 @@
 import React from 'react'
 import { useApp } from '../ctx.jsx'
 import { all } from '../db.js'
-import { SearchIcon, NotepadIcon, ImageIcon, LinkIcon, FilmIcon, MicIcon } from '../icons.jsx'
+import { SearchIcon, NotepadIcon, ImageIcon, LinkIcon, FilmIcon, MicIcon, SparkIcon } from '../icons.jsx'
 import { formatBytes, formatTime } from '../recorder.js'
 import { fmtShort } from '../fmt.js'
 import { matches } from '../text.js'
+import AskPanel from './AskPanel.jsx'
 
 const KINDS = ['note', 'audio', 'screen', 'image', 'link']
 
@@ -13,6 +14,8 @@ export default function Search() {
   const [q, setQ] = React.useState('')
   const [scope, setScope] = React.useState('all')
   const [sel, setSel] = React.useState(0)
+  const [askMode, setAskMode] = React.useState(false)
+  const [asked, setAsked] = React.useState('')
   const listRef = React.useRef(null)
 
   const results = React.useMemo(() => {
@@ -49,11 +52,14 @@ export default function Search() {
     }
     if (scope === 'all' || scope === 'images') {
       for (const m of all("SELECT * FROM media WHERE kind = 'image' ORDER BY id DESC")) {
-        if (hit(m.name) || hit(m.note) || hit(m.tags)) {
+        const inOcr = hit(m.ocr)
+        if (hit(m.name) || hit(m.note) || hit(m.tags) || inOcr) {
           out.push({
             kind: 'image', id: m.id, app: 'images', Icon: ImageIcon,
-            title: m.name || t('untitled'), sub: [m.note, m.tags].filter(Boolean).join(' · '),
+            title: m.name || t('untitled'),
+            sub: inOcr && m.ocr ? (lang === 'ar' ? 'من نص الصورة: ' : 'from image text: ') + m.ocr.replace(/\s+/g, ' ').slice(0, 90) : [m.note, m.tags].filter(Boolean).join(' · '),
             meta: formatBytes(m.size),
+            inOcr,
           })
         }
       }
@@ -93,7 +99,11 @@ export default function Search() {
   const onKey = (e) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setSel((i) => Math.min(flat.length - 1, i + 1)) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((i) => Math.max(0, i - 1)) }
-    else if (e.key === 'Enter') { e.preventDefault(); open(flat[sel]) }
+    else if (e.key === 'Enter') {
+      e.preventDefault()
+      if (askMode) setAsked(q.trim())
+      else open(flat[sel])
+    }
     else if (e.key === 'Escape') { if (q) { e.stopPropagation(); setQ('') } }
   }
 
@@ -114,6 +124,10 @@ export default function Search() {
             <button key={k} className={'chip' + (scope === k ? '' : ' tag')} style={{ border: 0, cursor: 'pointer', opacity: scope === k ? 1 : .65 }}
               onClick={() => setScope(k)}>{label}</button>
           ))}
+          <button className={'chip' + (askMode ? '' : ' tag')} style={{ border: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5 }}
+            onClick={() => { setAskMode(!askMode); setAsked('') }} title={lang === 'ar' ? 'اسأل نوتباد' : 'Ask Nootbad'}>
+            <SparkIcon size={12} /> {lang === 'ar' ? 'اسأل نوتباد' : 'Ask'}
+          </button>
           <span className="grow" />
           <span className="search-hint">{lang === 'ar' ? '↑↓ تنقل · Enter يفتح' : '↑↓ move · Enter opens'}</span>
           <span className="small muted">{results.length} {t('items')}</span>
@@ -121,6 +135,8 @@ export default function Search() {
       </div>
 
       <div className="grow scroll pad" ref={listRef}>
+        {askMode && <AskPanel question={asked} />}
+        {askMode && <div className="small muted" style={{ margin: '6px 0 10px' }}>{lang === 'ar' ? 'ولسه دي نتايج البحث العادية:' : 'Plain search results:'}</div>}
         {!q.trim() && (
           <div className="empty">
             <SearchIcon size={30} />

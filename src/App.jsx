@@ -179,8 +179,8 @@ export default function App() {
           <div className="w-sep" />
           <div className="w-stats">
             <div><b className="mono" dir="ltr">{stats.notes}</b><span>{t('notepad')}</span></div>
-            <div><b className="mono" dir="ltr">{stats.media}</b><span>{t('savedItems')}</span></div>
-            <div><b className="mono" dir="ltr">{stats.links}</b><span>{t('links')}</span></div>
+            <div><b className="mono" dir="ltr">{stats.media}</b><span>{t('mediaShort')}</span></div>
+            <div><b className="mono" dir="ltr">{stats.links}</b><span>{t('linksShort')}</span></div>
           </div>
           <div className="w-hint">{lang === 'ar' ? 'دبل كليك على أي أيقونة تفتح البرنامج' : 'Double-click any icon to open it'}</div>
         </div>

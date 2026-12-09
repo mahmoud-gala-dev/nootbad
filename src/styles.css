@@ -66,10 +66,11 @@ button { cursor: pointer; }
     radial-gradient(760px 520px at 14% 4%, var(--wall-1) 0%, transparent 68%),
     radial-gradient(720px 560px at 92% 0%, var(--wall-2) 0%, transparent 66%),
     radial-gradient(900px 640px at 55% 108%, var(--wall-3) 0%, transparent 70%),
+    radial-gradient(620px 460px at 4% 96%, var(--wall-4) 0%, transparent 72%),
     var(--bg);
 }
-html[data-theme='dark'] { --wall-1: #23479c; --wall-2: #4a2287; --wall-3: #0d3552; }
-html[data-theme='light'] { --wall-1: #a9c8ff; --wall-2: #d2b8ff; --wall-3: #a8dcff; }
+html[data-theme='dark'] { --wall-1: #23479c; --wall-2: #4a2287; --wall-3: #0d3552; --wall-4: #0b4a6b; }
+html[data-theme='light'] { --wall-1: #a9c8ff; --wall-2: #d2b8ff; --wall-3: #a8dcff; --wall-4: #cdf0ff; }
 
 .widget { position: absolute; top: 22px; inset-inline-end: 22px; width: 244px; z-index: 2;
   background: rgba(14, 20, 34, 0.5); border: 1px solid rgba(255, 255, 255, 0.1);

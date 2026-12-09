@@ -186,7 +186,10 @@ export function migrate() {
 }
 
 export async function initDB() {
-  SQL = await initSqlJs({ locateFile: () => wasmUrl })
+  // tests inject the wasm binary so the same code runs under Node
+  SQL = globalThis.__SQL_WASM__
+    ? await initSqlJs({ wasmBinary: globalThis.__SQL_WASM__ })
+    : await initSqlJs({ locateFile: () => wasmUrl })
   const stored = await idbGet('files', DB_KEY)
   db = stored ? new SQL.Database(new Uint8Array(stored)) : new SQL.Database()
   db.run(SCHEMA)
@@ -248,6 +251,15 @@ export function storageStats() {
   const links = one('SELECT COUNT(*) AS c FROM links')
   const bytes = one('SELECT (SELECT IFNULL(SUM(size),0) FROM media) AS b')
   return { notes: notes.c, media: media.c, links: links.c, mediaBytes: bytes.b }
+}
+
+export function getSetting(key) {
+  const r = one('SELECT value FROM settings WHERE key = ?', [key])
+  return r ? r.value : ''
+}
+
+export function setSetting(key, value) {
+  run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [key, String(value == null ? '' : value)])
 }
 
 export function nowISO() {

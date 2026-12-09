@@ -43,7 +43,11 @@ export async function askAI(prompt, opts = {}) {
     try { key = (await decryptText((r.api_key || '').trim())).trim() } catch (e) { attempts.push({ pid: r.pid, name: def.name || r.pid, code: 'locked' }); continue }
     const headers = { 'Content-Type': 'application/json' }
     if (key) headers.Authorization = 'Bearer ' + key
-    if (r.pid === 'openrouter') { headers['HTTP-Referer'] = location.origin; headers['X-Title'] = 'Nootbad' }
+    if (r.pid === 'openrouter') {
+      const origin = (typeof location !== 'undefined' && location.origin) ? location.origin : 'https://mahmoud-gala-dev.github.io'
+      headers['HTTP-Referer'] = origin
+      headers['X-Title'] = 'Nootbad'
+    }
     const t0 = performance.now()
     try {
       const res = await fetch(base + '/chat/completions', {

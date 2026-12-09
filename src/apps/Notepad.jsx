@@ -20,9 +20,9 @@ export default function Notepad() {
   const [preview, setPreview] = React.useState(false)
   const [histOpen, setHistOpen] = React.useState(false)
   const [revs, setRevs] = React.useState([])
-  const openHistory = () => { setRevs(all('SELECT * FROM note_revisions WHERE note_id = ? ORDER BY id DESC LIMIT 30', [activeId])); setHistOpen(true) }
+  const openHistory = () => { setRevs(listRevisions(activeId)); setHistOpen(true) }
   const restoreRev = (rev) => {
-    run('UPDATE notes SET title = ?, body = ?, tags = ?, folder = ?, updated_at = ? WHERE id = ?', [rev.title, rev.body, rev.tags, rev.folder, nowISO(), activeId])
+    restoreRevision(activeId, rev)
     setDraft({ title: rev.title, body: rev.body, tags: rev.tags, folder: rev.folder, reminder_at: draft.reminder_at })
     setHistOpen(false)
     refresh()
@@ -73,18 +73,7 @@ export default function Notepad() {
     const timer = setTimeout(() => {
       run('UPDATE notes SET title = ?, body = ?, tags = ?, folder = ?, reminder_at = ?, updated_at = ? WHERE id = ?',
         [draft.title, draft.body, draft.tags, draft.folder, draft.reminder_at || '', nowISO(), activeId])
-      try {
-        const last = all('SELECT * FROM note_revisions WHERE note_id = ? ORDER BY id DESC LIMIT 1', [activeId])[0]
-        const mem = (window.__revAt = window.__revAt || {})
-        const oldEnough = !mem[activeId] || (Date.now() - mem[activeId]) > 60000
-        const changed = !last || last.body !== draft.body || last.title !== draft.title
-        if (oldEnough && changed) {
-          mem[activeId] = Date.now()
-          run('INSERT INTO note_revisions (note_id, title, body, tags, folder, saved_at) VALUES (?,?,?,?,?,?)',
-            [activeId, draft.title, draft.body, draft.tags, draft.folder, nowISO()])
-          run('DELETE FROM note_revisions WHERE note_id = ? AND id NOT IN (SELECT id FROM note_revisions WHERE note_id = ? ORDER BY id DESC LIMIT 30)', [activeId, activeId])
-        }
-      } catch (e) {}
+      try { saveRevision(activeId, draft) } catch (e) {}
       refresh()
       setFlash(true)
       setTimeout(() => setFlash(false), 1100)

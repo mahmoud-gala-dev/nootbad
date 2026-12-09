@@ -7,6 +7,8 @@ import { maybeAutoBackup } from './backup.js'
 import LockScreen from './LockScreen.jsx'
 import QuickCapture from './QuickCapture.jsx'
 import { captureText } from './capture.js'
+import { dueNotes as pickDueNotes } from './reminders.js'
+import { maybeAutoBackup as maybeAutoGistBackup } from './autobackup.js'
 import {
   NotepadIcon, ScreenIcon, MicIcon, ImageIcon, LinkIcon, SettingsIcon, SearchIcon,
   CloseIcon, MinIcon, MaxIcon, RestoreIcon, SunIcon, MoonIcon, GridIcon, LockGlyph, SparkIcon,
@@ -237,6 +239,12 @@ export default function App() {
     try { api.ready() } catch (e) {}
   }, [])
 
+  // at most one automatic encrypted backup a day; silent when no token or vault is locked
+  React.useEffect(() => {
+    const t = setTimeout(() => { maybeAutoGistBackup().catch(() => {}) }, 8000)
+    return () => clearTimeout(t)
+  }, [])
+
   React.useEffect(() => {
     const openSettings = () => openApp('settings')
     window.addEventListener('nootbad:open-settings', openSettings)
@@ -282,8 +290,8 @@ export default function App() {
   React.useEffect(() => {
     const check = () => {
       try {
-        const due = all("SELECT id, title, reminder_at FROM notes WHERE reminder_done = 0 AND reminder_at != '' AND reminder_at <= ?", [new Date().toISOString()])
-        setDueNotes(due)
+        const rows = all("SELECT id, title, reminder_at, reminder_done FROM notes WHERE reminder_at != ''")
+        setDueNotes(pickDueNotes(rows, new Date().toISOString()))
       } catch (e) {}
     }
     check()

@@ -2,6 +2,7 @@ import React from 'react'
 import { all, run } from '../db.js'
 import { vaultExists, vaultUnlocked, unlockVault, createVault, encryptText, decryptText } from '../vault.js'
 import { pushSync, pullSync, checkToken } from '../sync.js'
+import { backupStatus, maybeAutoBackup } from '../autobackup.js'
 import { CheckIcon, UploadIcon, DownloadIcon, LockGlyph, ExternalIcon } from '../icons.jsx'
 
 const get = (k) => {
@@ -26,6 +27,20 @@ export default function SyncPanel({ lang }) {
   const [gistUrl, setGistUrl] = React.useState('')
   const [showSteps, setShowSteps] = React.useState(false)
   const [open, setOpen] = React.useState(false)
+  const [bk, setBk] = React.useState(() => ({ state: 'no_token', last: '', error: '' }))
+  const [bkBusy, setBkBusy] = React.useState(false)
+
+  React.useEffect(() => { setBk(backupStatus()) }, [tick, msg, err])
+
+  const backupNow = async () => {
+    setBkBusy(true)
+    const r = await maybeAutoBackup({ force: true })
+    setBkBusy(false)
+    setBk(backupStatus())
+    if (r.ok) flash(ar ? 'اتعملت نسخة احتياطية دلوقتي' : 'Backup done now')
+    else if (r.reason === 'no_token') fail(new Error(ar ? 'محتاج توكن وكلمة سر الأول' : 'needs a token and passphrase first'))
+    else if (r.error) fail(new Error(r.error))
+  }
 
   React.useEffect(() => {
     (async () => {
@@ -155,6 +170,21 @@ export default function SyncPanel({ lang }) {
               </div>
             </div>
           )}
+
+          <div className="form-card small" style={{ display: 'grid', gap: 6 }}>
+            <b>{ar ? 'النسخة الاحتياطية التلقائية' : 'Automatic backup'}</b>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <span className="grow">
+                {bk.state === 'no_token' && (ar ? 'مش مفعّلة — محتاجة توكن جيت هاب وكلمة سر تشفير. من غيرهم مفيش حاجة بتترفع.' : 'Not active — needs a GitHub token and an encryption passphrase.')}
+                {bk.state === 'never' && (ar ? 'مفعّلة ومستنية أول رفع.' : 'Active, waiting for the first upload.')}
+                {bk.state === 'due' && (ar ? 'مستحقة — هتترفع أول ما البرنامج يفتح.' : 'Due — uploads next time the app opens.')}
+                {bk.state === 'ok' && (ar ? 'آخر نسخة ناجحة: ' : 'Last successful backup: ') + new Date(bk.last).toLocaleString(ar ? 'ar-EG' : 'en-GB')}
+                {bk.state === 'error' && (ar ? 'آخر محاولة فشلت: ' : 'Last attempt failed: ') + bk.error}
+              </span>
+              <button className="btn sm" onClick={backupNow} disabled={bkBusy}>{bkBusy ? '…' : (ar ? 'ارفع الآن' : 'Back up now')}</button>
+            </div>
+            <span className="muted">{ar ? 'بترفع لوحدها مرة واحدة كل 24 ساعة كتير، ولو فشلت مش بتحاول تاني قبل 10 دقايق.' : 'Runs at most once every 24 hours; after a failure it waits 10 minutes before trying again.'}</span>
+          </div>
 
           {msg && <span className="ok-msg"><CheckIcon size={13} /> {msg}</span>}
           {err && <span className="small" style={{ color: 'var(--danger, #f87171)' }}>{err}</span>}

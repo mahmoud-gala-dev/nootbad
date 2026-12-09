@@ -43,6 +43,7 @@ export default function ImageSaver() {
     }
   }
   const fileRef = React.useRef(null)
+  const camRef = React.useRef(null)
 
   const load = React.useCallback(async () => {
     const rows = all("SELECT * FROM media WHERE kind = 'image' ORDER BY id DESC")
@@ -134,6 +135,10 @@ export default function ImageSaver() {
           <PlusIcon size={14} /> {t('addImages')}
         </button>
         <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => addFiles(e.target.files)} />
+        <button className="btn sm" onClick={() => camRef.current && camRef.current.click()} title={lang === 'ar' ? 'صورة من الكاميرا' : 'Camera'}>
+          <ImageIcon size={14} /> {lang === 'ar' ? 'كاميرا' : 'Camera'}
+        </button>
+        <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => addFiles(e.target.files)} />
       </div>
 
       {ocrMsg && <div className="small" style={{ padding: '0 14px 6px', color: 'var(--accent)' }}>{ocrMsg}{ocrBusy ? ' · ' + ocrPct + '%' : ''}</div>}

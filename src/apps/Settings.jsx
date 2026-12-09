@@ -6,6 +6,7 @@ import { hasPassword, setPassword, clearPassword } from '../lock.js'
 import { SunIcon, MoonIcon, DownloadIcon, UploadIcon, TrashIcon, SettingsIcon, CheckIcon, BackupIcon, LockGlyph } from '../icons.jsx'
 import { formatBytes } from '../recorder.js'
 import { fmtShort } from '../fmt.js'
+import SyncPanel from './SyncPanel.jsx'
 
 export default function Settings() {
   const { t, theme, setTheme, lang, setLang } = useApp()
@@ -163,6 +164,8 @@ export default function Settings() {
           <div className="stat"><b className="mono" dir="ltr">{formatBytes(stats.mediaBytes)}</b><span>{t('savedItems')}</span></div>
         </div>
       </div>
+
+      <SyncPanel lang={lang} />
 
       <div>
         <h3><BackupIcon size={13} /> {lang === 'ar' ? 'النسخ الاحتياطي التلقائي' : 'Automatic backup'}</h3>

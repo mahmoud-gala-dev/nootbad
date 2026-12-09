@@ -18,6 +18,15 @@ export default function Notepad() {
   const [tagFilter, setTagFilter] = React.useState('')
   const [folderFilter, setFolderFilter] = React.useState('')
   const [preview, setPreview] = React.useState(false)
+  const [histOpen, setHistOpen] = React.useState(false)
+  const [revs, setRevs] = React.useState([])
+  const openHistory = () => { setRevs(all('SELECT * FROM note_revisions WHERE note_id = ? ORDER BY id DESC LIMIT 30', [activeId])); setHistOpen(true) }
+  const restoreRev = (rev) => {
+    run('UPDATE notes SET title = ?, body = ?, tags = ?, folder = ?, updated_at = ? WHERE id = ?', [rev.title, rev.body, rev.tags, rev.folder, nowISO(), activeId])
+    setDraft({ title: rev.title, body: rev.body, tags: rev.tags, folder: rev.folder, reminder_at: draft.reminder_at })
+    setHistOpen(false)
+    refresh()
+  }
   const [flash, setFlash] = React.useState(false)
   const skipSave = React.useRef(true)
 
@@ -64,6 +73,18 @@ export default function Notepad() {
     const timer = setTimeout(() => {
       run('UPDATE notes SET title = ?, body = ?, tags = ?, folder = ?, reminder_at = ?, updated_at = ? WHERE id = ?',
         [draft.title, draft.body, draft.tags, draft.folder, draft.reminder_at || '', nowISO(), activeId])
+      try {
+        const last = all('SELECT * FROM note_revisions WHERE note_id = ? ORDER BY id DESC LIMIT 1', [activeId])[0]
+        const mem = (window.__revAt = window.__revAt || {})
+        const oldEnough = !mem[activeId] || (Date.now() - mem[activeId]) > 60000
+        const changed = !last || last.body !== draft.body || last.title !== draft.title
+        if (oldEnough && changed) {
+          mem[activeId] = Date.now()
+          run('INSERT INTO note_revisions (note_id, title, body, tags, folder, saved_at) VALUES (?,?,?,?,?,?)',
+            [activeId, draft.title, draft.body, draft.tags, draft.folder, nowISO()])
+          run('DELETE FROM note_revisions WHERE note_id = ? AND id NOT IN (SELECT id FROM note_revisions WHERE note_id = ? ORDER BY id DESC LIMIT 30)', [activeId, activeId])
+        }
+      } catch (e) {}
       refresh()
       setFlash(true)
       setTimeout(() => setFlash(false), 1100)
@@ -212,6 +233,7 @@ export default function Notepad() {
             </div>
             <div className="editor-head">
               <input className="title-input" placeholder={t('title')} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+              <button className="btn sm" onClick={openHistory} title={lang === 'ar' ? 'سجل النسخ' : 'History'}><ClockIcon size={14} /> {lang === 'ar' ? 'السجل' : 'History'}</button>
               <button className="btn sm" onClick={() => setPreview(!preview)} title="Markdown">
                 {preview ? (lang === 'ar' ? 'تحرير' : 'Edit') : 'MD'}
               </button>
@@ -232,6 +254,25 @@ export default function Notepad() {
               <input className="rem-input" type="datetime-local" dir="ltr" title={lang === 'ar' ? 'تذكير على الملاحظة' : 'Note reminder'}
                 value={toLocal(draft.reminder_at)} onChange={(e) => setReminder(e.target.value)} />
             </div>
+            {histOpen && (
+              <div className="snap-view" style={{ position: 'absolute', inset: '56px 12px 12px 12px', zIndex: 30 }}>
+                <div className="row">
+                  <b className="grow">{lang === 'ar' ? 'سجل نسخ الملاحظة' : 'Note history'}</b>
+                  <button className="iconbtn" onClick={() => setHistOpen(false)}><CloseIcon size={14} /></button>
+                </div>
+                <div className="grow" style={{ overflow: 'auto' }}>
+                  {revs.length === 0 && <div className="small muted">{lang === 'ar' ? 'مفيش نسخ قديمة لسه.' : 'No revisions yet.'}</div>}
+                  {revs.map((r) => (
+                    <div className="mk-row" key={r.id}>
+                      <span className="mk-time" style={{ minWidth: 90 }} dir="ltr">{new Date(r.saved_at).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB')}</span>
+                      <span className="grow" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.title || (lang === 'ar' ? 'بدون عنوان' : 'untitled')} · {r.body.slice(0, 60)}</span>
+                      <button className="btn sm" onClick={() => restoreRev(r)}>{lang === 'ar' ? 'استرجاع' : 'Restore'}</button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {preview
               ? <div className="md-view scroll" dangerouslySetInnerHTML={{ __html: renderMarkdown(draft.body) }} />
               : <textarea value={draft.body} placeholder={t('body')} onChange={(e) => setDraft({ ...draft, body: e.target.value })} />}

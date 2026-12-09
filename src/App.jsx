@@ -5,9 +5,11 @@ import { storageStats, all, run } from './db.js'
 import { hasPassword } from './lock.js'
 import { maybeAutoBackup } from './backup.js'
 import LockScreen from './LockScreen.jsx'
+import QuickCapture from './QuickCapture.jsx'
 import {
   NotepadIcon, ScreenIcon, MicIcon, ImageIcon, LinkIcon, SettingsIcon, SearchIcon,
   CloseIcon, MinIcon, MaxIcon, RestoreIcon, SunIcon, MoonIcon, GridIcon, LockGlyph, SparkIcon,
+  ClockIcon,
 } from './icons.jsx'
 import Notepad from './apps/Notepad.jsx'
 import ScreenRecorder from './apps/ScreenRecorder.jsx'
@@ -20,6 +22,7 @@ import AIConsole from './apps/AIConsole.jsx'
 import Prompts from './apps/Prompts.jsx'
 import Snippets from './apps/Snippets.jsx'
 import Dhikr from './apps/Dhikr.jsx'
+import Sessions from './apps/Sessions.jsx'
 import Brief from './apps/Brief.jsx'
 
 export const APPS = [
@@ -33,6 +36,7 @@ export const APPS = [
   { id: 'brief', nameKey: 'brief', Icon: GridIcon, grad: 'g-brief', w: 780, h: 620, C: Brief },
   { id: 'prompts', nameKey: 'prompts', Icon: SparkIcon, grad: 'g-prompt', w: 940, h: 620, C: Prompts },
   { id: 'snippets', nameKey: 'snippets', Icon: NotepadIcon, grad: 'g-code', w: 940, h: 620, C: Snippets },
+  { id: 'sessions', nameKey: 'sessions', Icon: ClockIcon, grad: 'g-session', w: 940, h: 620, C: Sessions },
   { id: 'dhikr', nameKey: 'dhikr', Icon: MicIcon, grad: 'g-dhikr', w: 820, h: 580, C: Dhikr },
   { id: 'settings', nameKey: 'settings', Icon: SettingsIcon, grad: 'g-settings', w: 760, h: 580, C: Settings },
 ]
@@ -123,6 +127,7 @@ export default function App() {
   const [zTop, setZTop] = React.useState(10)
   const [startOpen, setStartOpen] = React.useState(false)
   const [helpOpen, setHelpOpen] = React.useState(false)
+  const [captureOpen, setCaptureOpen] = React.useState(false)
   const [selected, setSelected] = React.useState(null)
   const [pending, setPending] = React.useState(null)
   const [stats, setStats] = React.useState({ notes: 0, media: 0, links: 0 })
@@ -225,8 +230,9 @@ export default function App() {
       if ((e.ctrlKey || e.metaKey) && /^[1-9]$/.test(e.key)) { const a = APPS[Number(e.key) - 1]; if (a) { e.preventDefault(); openApp(a.id) } return }
       if (e.altKey && k === 'tab') { e.preventDefault(); cycleWindows(); return }
       if (e.ctrlKey && (e.key === '`' || e.key === '~')) { e.preventDefault(); cycleWindows(); return }
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && k === 'n') { e.preventDefault(); setCaptureOpen((v) => !v); return }
       if (k === 'f1' || (e.shiftKey && e.key === '?')) { e.preventDefault(); setHelpOpen((v) => !v); return }
-      if (k === 'escape') { setStartOpen(false); setHelpOpen(false); return }
+      if (k === 'escape') { setStartOpen(false); setHelpOpen(false); setCaptureOpen(false); return }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -269,6 +275,7 @@ export default function App() {
 
   const SHORTCUTS = [
     ['Ctrl + K', lang === 'ar' ? 'البحث الشامل' : 'Unified search'],
+    ['Ctrl + Shift + N', lang === 'ar' ? 'التقاط سريع (ملاحظة أو لينك) من أي مكان في البرنامج' : 'Quick capture (note or link) from anywhere in the app'],
     ['Ctrl + D', lang === 'ar' ? 'إظهار سطح المكتب / استرجاع النوافذ' : 'Show desktop / restore'],
     ['Alt + Tab', lang === 'ar' ? 'تبديل بين النوافذ' : 'Switch windows'],
     ['Ctrl + `', lang === 'ar' ? 'تبديل بين النوافذ (بديل)' : 'Switch windows (fallback)'],
@@ -345,6 +352,7 @@ export default function App() {
           </div>
         )}
 
+        <QuickCapture open={captureOpen} onClose={() => setCaptureOpen(false)} lang={lang} />
         {helpOpen && (
           <div className="help-overlay" onClick={() => setHelpOpen(false)}>
             <div className="help-card" onClick={(e) => e.stopPropagation()}>

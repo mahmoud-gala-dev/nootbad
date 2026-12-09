@@ -246,7 +246,7 @@ export default function AIConsole() {
                   {r.status === 'working' && r.answered_model ? ' · ' + r.answered_model : ''}
                 </span>
                 <span className="grow" />
-                {r.enabled && !isActive && (
+                {!!r.enabled && !isActive && (
                   <>
                     <button className="iconbtn" title={ar ? 'قدّم في الاحتياط' : 'move up'} onClick={() => move(def.pid, -1)}><ArrowUpIcon size={13} /></button>
                     <button className="iconbtn" title={ar ? 'أخّر في الاحتياط' : 'move down'} onClick={() => move(def.pid, 1)}><ArrowDownIcon size={13} /></button>

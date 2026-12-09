@@ -2,25 +2,28 @@ export const PROVIDERS = [
   {
     pid: 'gemini', name: 'Google Gemini', short: 'Gemini',
     base: 'https://generativelanguage.googleapis.com/v1beta/openai/',
-    model: 'gemini-2.0-flash',
+    model: 'gemini-2.5-flash',
     keys: 'https://aistudio.google.com/apikey',
     note: 'طبقة مجانية سخية + موديلات Flash سريعة',
+    tip: 'الموديلات المجانية بتتقفل مع الوقت — لو الاختبار قال model not found اضغط جلب الموديلات واختار موديل متاح.',
     needsKey: true,
   },
   {
     pid: 'groq', name: 'Groq', short: 'Groq',
     base: 'https://api.groq.com/openai/v1',
-    model: 'llama-3.3-70b-versatile',
+    model: 'openai/gpt-oss-120b',
     keys: 'https://console.groq.com/keys',
     note: 'أسرع استجابة، طبقة مجانية بمعدل محدود',
+    tip: 'Groq بتوقف موديلات قديمة — الافتراضي هنا gpt-oss-120b، ولو الاختبار فشل بـ model not found اضغط جلب الموديلات واختار واحد من القائمة.',
     needsKey: true,
   },
   {
     pid: 'openrouter', name: 'OpenRouter', short: 'OpenRouter',
     base: 'https://openrouter.ai/api/v1',
-    model: 'meta-llama/llama-3.3-70b-instruct:free',
+    model: 'openrouter/free',
     keys: 'https://openrouter.ai/keys',
     note: 'موديلات مجانية كتير (:free) في مكان واحد',
+    tip: 'الافتراضي openrouter/free بيوجّه لأي موديل مجاني متاح، فمش بيتعطل لما موديل يتقفل.',
     needsKey: true,
   },
   {
@@ -29,6 +32,7 @@ export const PROVIDERS = [
     model: '@cf/meta/llama-3.1-8b-instruct',
     keys: 'https://dash.cloudflare.com/profile/api-tokens',
     note: 'محتاج Account ID مع الـ Token',
+    tip: 'أسماء الموديلات عند كلاودفلير بتتغير — استخدم جلب الموديلات لو الاختبار رجّع موديل غير موجود.',
     needsKey: true, needsAccount: true,
   },
   {
@@ -37,6 +41,7 @@ export const PROVIDERS = [
     model: 'llama3.2',
     keys: 'https://ollama.com/download',
     note: 'بيشتغل على جهازك، مفيش مفتاح ولا نت',
+    tip: 'لازم تكون عامل ollama pull للموديل، ولو المتصفح منع الطلب لازم OLLAMA_ORIGINS تسمح بالموقع.',
     needsKey: false,
   },
   {
@@ -109,4 +114,10 @@ export async function listModels(row) {
   const json = await res.json()
   const arr = (json && (json.data || json.models)) || []
   return arr.map((m) => m.id || m.name || m.slug).filter(Boolean).slice(0, 200)
+}
+
+export const LEGACY_MODELS = {
+  gemini: ['gemini-2.0-flash'],
+  groq: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'],
+  openrouter: ['meta-llama/llama-3.3-70b-instruct:free'],
 }

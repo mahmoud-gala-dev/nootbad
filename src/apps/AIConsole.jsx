@@ -1,13 +1,17 @@
 import React from 'react'
 import { useApp } from '../ctx.jsx'
 import { all, run, nowISO } from '../db.js'
-import { PROVIDERS, SUGGESTED, byPid, pingProvider, listModels, resolvedBase } from '../providers.js'
+import { PROVIDERS, SUGGESTED, LEGACY_MODELS, byPid, pingProvider, listModels, resolvedBase } from '../providers.js'
 import { SparkIcon, RefreshIcon, CheckIcon, CloseIcon, TrashIcon, ExternalIcon, ArrowUpIcon, ArrowDownIcon, PlusIcon, ClockIcon } from '../icons.jsx'
 
 const mask = (k) => (!k ? '' : k.length <= 8 ? '••••' + k.slice(-2) : k.slice(0, 4) + '••••••' + k.slice(-4))
 
 function ensureRows() {
   for (const p of PROVIDERS) {
+    const stale = (LEGACY_MODELS && LEGACY_MODELS[p.pid]) || []
+    for (const old of stale) {
+      run('UPDATE providers SET model = ? WHERE pid = ? AND model = ?', [p.model, p.pid, old])
+    }
     const found = all('SELECT id FROM providers WHERE pid = ?', [p.pid])
     if (!found.length) {
       run('INSERT INTO providers (pid, api_key, account_id, base_url, model, status, last_test, last_error, latency, answered_model, chain_pos, enabled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
@@ -185,6 +189,7 @@ export default function AIConsole() {
                     {!!r.enabled && !isActive && <span className="ai-badge">{ar ? 'في الاحتياط' : 'fallback'}</span>}
                   </div>
                   <div className="small muted">{def.note}</div>
+                  {def.tip && <div className="small muted ai-tip">{def.tip}</div>}
                 </div>
                 <div className="row" style={{ gap: 6 }}>
                   {def.keys && <a className="btn sm" href={def.keys} target="_blank" rel="noreferrer"><ExternalIcon size={12} /> {ar ? 'إنشاء مفتاح' : 'Get key'}</a>}

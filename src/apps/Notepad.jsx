@@ -3,6 +3,8 @@ import { useApp } from '../ctx.jsx'
 import { all, one, run, nowISO } from '../db.js'
 import { renderMarkdown } from '../md.js'
 import { fmtShort, fmtTime } from '../fmt.js'
+import { useContextMenu } from '../ctxmenu.jsx'
+import { saveRevision, listRevisions, restoreRevision } from '../revisions.js'
 import { PlusIcon, TrashIcon, SearchIcon, PinIcon, CheckIcon, TagIcon, NotepadIcon, CloseIcon, ClockIcon } from '../icons.jsx'
 
 const parseTags = (s) => s.split(',').map((x) => x.trim()).filter(Boolean)
@@ -19,6 +21,7 @@ export default function Notepad() {
   const [folderFilter, setFolderFilter] = React.useState('')
   const [preview, setPreview] = React.useState(false)
   const [histOpen, setHistOpen] = React.useState(false)
+  const { open: openMenu } = useContextMenu()
   const [revs, setRevs] = React.useState([])
   const openHistory = () => { setRevs(listRevisions(activeId)); setHistOpen(true) }
   const restoreRev = (rev) => {
@@ -190,7 +193,25 @@ export default function Notepad() {
         <div className="note-list grow scroll">
           {filtered.length === 0 && <div className="empty" style={{ padding: '24px 12px' }}><NotepadIcon size={26} /><span>{t('noNotes')}</span></div>}
           {filtered.map((n) => (
-            <button key={n.id} className={'note-item' + (n.id === activeId ? ' active' : '')} onClick={() => select(n)}>
+            <button key={n.id} className={'note-item' + (n.id === activeId ? ' active' : '')} onClick={() => select(n)}
+              onContextMenu={(e) => {
+                const ar = lang === 'ar'
+                openMenu(e, [
+                  { label: ar ? 'فتح' : 'Open', kbd: 'Enter', onClick: () => select(n) },
+                  { label: ar ? 'نسخ النص' : 'Copy text', onClick: async () => { try { await navigator.clipboard.writeText(n.body || '') } catch (err) {} } },
+                  { label: ar ? 'إنشاء نسخة' : 'Duplicate', onClick: () => {
+                    const ts = nowISO()
+                    run('INSERT INTO notes (title, body, tags, folder, pinned, created_at, updated_at) VALUES (?,?,?,?,0,?,?)',
+                      [(n.title || (ar ? 'بدون عنوان' : 'Untitled')) + ' — ' + (ar ? 'نسخة' : 'copy'), n.body, n.tags, n.folder || '', ts, ts])
+                    refresh()
+                  } },
+                  { label: n.pinned ? (ar ? 'إلغاء التثبيت' : 'Unpin') : (ar ? 'تثبيت' : 'Pin'), onClick: () => {
+                    run('UPDATE notes SET pinned = ? WHERE id = ?', [n.pinned ? 0 : 1, n.id]); refresh()
+                  } },
+                  { sep: true },
+                  { label: ar ? 'حذف' : 'Delete', danger: true, onClick: () => removeNote(n.id) },
+                ])
+              }}>
               <span className="row" style={{ gap: 5 }}>
                 {n.pinned ? <span style={{ color: 'var(--accent)' }}><PinIcon size={12} /></span> : null}
                 <span className="t grow">{n.title || t('untitled')}</span>

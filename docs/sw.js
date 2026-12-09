@@ -1,4 +1,4 @@
-const CACHE = 'nootbad-v1'
+const CACHE = 'nootbad-v2'
 const CORE = ['./', './index.html', './manifest.webmanifest']
 
 self.addEventListener('install', (e) => {
@@ -16,6 +16,18 @@ self.addEventListener('fetch', (e) => {
   const req = e.request
   if (req.method !== 'GET') return
   const url = new URL(req.url)
+  const isFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com'
+  if (isFont) {
+    // cache-first: the fonts stay available offline after the first visit
+    e.respondWith(
+      caches.match(req).then((hit) => hit || fetch(req).then((res) => {
+        const copy = res.clone()
+        caches.open(CACHE).then((c) => c.put(req, copy))
+        return res
+      }).catch(() => hit))
+    )
+    return
+  }
   if (url.origin !== self.location.origin) return
 
   // HTML: network first so a new deploy shows up, cache as offline fallback

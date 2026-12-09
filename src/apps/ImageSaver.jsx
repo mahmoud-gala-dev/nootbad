@@ -1,5 +1,6 @@
 import React from 'react'
 import { useApp } from '../ctx.jsx'
+import { useContextMenu } from '../ctxmenu.jsx'
 import { all, run, idbGet, idbSet, idbDel, nowISO } from '../db.js'
 import { ImageIcon, UploadIcon, TrashIcon, DownloadIcon, PlusIcon, TagIcon, CloseIcon, SearchIcon, PenIcon } from '../icons.jsx'
 import Annotator from '../annotate.jsx'
@@ -44,6 +45,7 @@ export default function ImageSaver() {
   }
   const fileRef = React.useRef(null)
   const camRef = React.useRef(null)
+  const { open: openMenu } = useContextMenu()
 
   const load = React.useCallback(async () => {
     const rows = all("SELECT * FROM media WHERE kind = 'image' ORDER BY id DESC")
@@ -161,7 +163,19 @@ export default function ImageSaver() {
         ) : (
           <div className="img-grid">
             {filtered.map((it) => (
-              <div className="img-card" key={it.id} onClick={() => openEdit(it)}>
+              <div className="img-card" key={it.id} onClick={() => openEdit(it)}
+                onContextMenu={(e) => openMenu(e, [
+                  { label: lang === 'ar' ? 'فتح / تعليق' : 'Open / annotate', onClick: () => openEdit(it) },
+                  { label: lang === 'ar' ? 'نسخ الصورة' : 'Copy image', onClick: async () => {
+                    try {
+                      const blob = await idbGet('blobs', it.blob_key)
+                      if (blob && navigator.clipboard && window.ClipboardItem) await navigator.clipboard.write([new window.ClipboardItem({ [blob.type || 'image/png']: blob })])
+                    } catch (err) {}
+                  } },
+                  { label: lang === 'ar' ? 'استخراج النص (OCR)' : 'Extract text (OCR)', onClick: () => runOcr(it) },
+                  { sep: true },
+                  { label: lang === 'ar' ? 'حذف' : 'Delete', danger: true, onClick: () => remove(it) },
+                ])}>
                 {urls[it.id] ? <img src={urls[it.id]} alt={it.name} /> : <div className="empty small">…</div>}
                 <div className="tools" onClick={(e) => e.stopPropagation()}>
                   <button className="iconbtn" title={lang === 'ar' ? 'تعليق على الصورة' : 'Annotate'} onClick={() => setAnnotating(it)}><PenIcon size={13} /></button>

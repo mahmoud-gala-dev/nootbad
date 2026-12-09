@@ -6,41 +6,23 @@ import { PlusIcon, TrashIcon, CopyIcon, CheckIcon } from '../icons.jsx'
 
 const LANGS = ['javascript', 'typescript', 'python', 'html', 'css', 'sql', 'bash', 'json', 'other']
 
-const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+import hljs from 'highlight.js/lib/common'
+import { useContextMenu } from '../ctxmenu.jsx'
 
-const KW = {
-  javascript: 'const let var function return if else for while import from export class new await async try catch true false null',
-  typescript: 'const let var function return if else for while import from export class new await async try catch interface type true false null',
-  json: 'true false null',
-  css: '',
-  python: 'def return if elif else for while import from class try except with as None True False lambda',
-  sql: 'SELECT FROM WHERE INSERT INTO VALUES UPDATE SET DELETE JOIN LEFT RIGHT GROUP BY ORDER LIMIT CREATE TABLE PRIMARY KEY AND OR',
-  bash: 'echo cd ls cp mv rm sudo export if then fi for do done',
-}
-
-function hlPlain(text, kwRe) {
-  const e = esc(text)
-  if (!kwRe) return e
-  return e.replace(kwRe, '<span class="tk-k">$1</span>')
-}
+const HLJS_LANG = { html: 'xml', other: '', bash: 'bash', json: 'json', sql: 'sql', css: 'css', python: 'python', typescript: 'typescript', javascript: 'javascript' }
 
 function highlight(code, lang) {
-  const words = (KW[lang] || '').split(' ').filter(Boolean)
-  const kwRe = words.length ? new RegExp('\\b(' + words.join('|') + ')\\b', lang === 'sql' ? 'gi' : 'g') : null
-  const tokRe = /(\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/|'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`[^`]*`)/g
-  let out = ''
-  let last = 0
-  let m
   const src = String(code || '')
-  while ((m = tokRe.exec(src))) {
-    out += hlPlain(src.slice(last, m.index), kwRe)
-    const t = m[0]
-    const cls = /^(\/\/|#|\/\*)/.test(t) ? 'tk-c' : 'tk-s'
-    out += '<span class="' + cls + '">' + esc(t) + '</span>'
-    last = m.index + t.length
+  if (!src.trim()) return ''
+  const target = HLJS_LANG[lang] === undefined ? (lang || '') : HLJS_LANG[lang]
+  try {
+    if (target && hljs.getLanguage(target)) {
+      return hljs.highlight(src, { language: target, ignoreIllegals: true }).value
+    }
+    return hljs.highlightAuto(src).value
+  } catch (e) {
+    return src.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   }
-  out += hlPlain(src.slice(last), kwRe)
-  return out
 }
 
 export default function Snippets() {
@@ -51,6 +33,7 @@ export default function Snippets() {
   const [activeId, setActiveId] = React.useState(null)
   const [draft, setDraft] = React.useState({ title: '', lang: 'javascript', code: '', note: '' })
   const [copied, setCopied] = React.useState(false)
+  const { open: openMenu } = useContextMenu()
 
   const load = () => { const rows = all('SELECT * FROM snippets ORDER BY id DESC'); setItems(rows); return rows }
   React.useEffect(() => { const rows = load(); if (rows && rows.length) select(rows[0]) }, [])
@@ -86,7 +69,17 @@ export default function Snippets() {
         <div className="grow scroll">
           {filtered.length === 0 && <div className="empty small">{ar ? 'مفيش أكواد' : 'no snippets'}</div>}
           {filtered.map((it) => (
-            <div key={it.id} className={'note-row' + (it.id === activeId ? ' active' : '')} onClick={() => select(it)}>
+            <div key={it.id} className={'note-row' + (it.id === activeId ? ' active' : '')} onClick={() => select(it)}
+              onContextMenu={(e) => openMenu(e, [
+                { label: ar ? 'نسخ الكود' : 'Copy code', onClick: async () => { try { await navigator.clipboard.writeText(it.code || '') } catch (err) {} } },
+                { label: ar ? 'إنشاء نسخة' : 'Duplicate', onClick: () => {
+                  run('INSERT INTO snippets (title, lang, code, note, created_at) VALUES (?,?,?,?,?)',
+                    [(it.title || (ar ? 'بدون عنوان' : 'Untitled')) + ' — ' + (ar ? 'نسخة' : 'copy'), it.lang, it.code, it.note, nowISO()])
+                  load()
+                } },
+                { sep: true },
+                { label: ar ? 'حذف' : 'Delete', danger: true, onClick: () => remove(it.id) },
+              ])}>
               <div className="nm">{it.title || (ar ? 'بدون عنوان' : 'Untitled')}</div>
               <div className="small muted" dir="ltr">{it.lang}</div>
             </div>
@@ -110,7 +103,21 @@ export default function Snippets() {
               <input className="input" placeholder={ar ? 'ملاحظة' : 'note'} value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
             </div>
             <div className="grow scroll pad" style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
-              <textarea className="textarea mono" dir="ltr" rows={10} value={draft.code} onChange={(e) => setDraft({ ...draft, code: e.target.value })} placeholder="// code" />
+              <div className="code-edit">
+                <pre className="code-hl code-view" aria-hidden="true" dangerouslySetInnerHTML={{ __html: (highlight(draft.code, draft.lang) || '') + '\n' }} />
+                <textarea
+                  className="code-input"
+                  dir="ltr"
+                  spellCheck={false}
+                  value={draft.code}
+                  placeholder="// code"
+                  onChange={(e) => setDraft({ ...draft, code: e.target.value })}
+                  onScroll={(e) => {
+                    const hl = e.currentTarget.previousSibling
+                    if (hl) { hl.scrollTop = e.currentTarget.scrollTop; hl.scrollLeft = e.currentTarget.scrollLeft }
+                  }}
+                />
+              </div>
               <b className="small">{ar ? 'المعاينة' : 'Preview'}</b>
               <pre className="code-view" dir="ltr" dangerouslySetInnerHTML={{ __html: highlight(draft.code, draft.lang) || '&nbsp;' }} />
             </div>

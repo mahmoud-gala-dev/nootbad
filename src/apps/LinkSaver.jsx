@@ -1,5 +1,6 @@
 import React from 'react'
 import { useApp } from '../ctx.jsx'
+import { useContextMenu } from '../ctxmenu.jsx'
 import { all, run, nowISO } from '../db.js'
 import { LinkIcon, PlusIcon, TrashIcon, ExternalIcon, SearchIcon, TagIcon, FilmIcon, CopyIcon, CloseIcon, DownloadIcon, PlayIcon } from '../icons.jsx'
 
@@ -105,6 +106,7 @@ export default function LinkSaver() {
   const [q, setQ] = React.useState('')
   const [cat, setCat] = React.useState('')
   const [copied, setCopied] = React.useState(null)
+  const { open: openMenu } = useContextMenu()
   const [highlight, setHighlight] = React.useState(null)
   const [viewing, setViewing] = React.useState(null)
   const [markers, setMarkers] = React.useState([])
@@ -238,7 +240,14 @@ export default function LinkSaver() {
         ) : (
           <div className="link-grid">
             {filtered.map((it) => (
-              <div className="link-card" key={it.id} style={highlight === it.id ? { outline: '2px solid var(--accent)' } : undefined}>
+              <div className="link-card" key={it.id} style={highlight === it.id ? { outline: '2px solid var(--accent)' } : undefined}
+                onContextMenu={(e) => openMenu(e, [
+                  { label: lang === 'ar' ? 'فتح الرابط' : 'Open link', onClick: () => window.open(it.url, '_blank', 'noreferrer') },
+                  { label: lang === 'ar' ? 'نسخ الرابط' : 'Copy URL', onClick: () => copy(it) },
+                  { label: lang === 'ar' ? 'نسخ العنوان' : 'Copy title', onClick: async () => { try { await navigator.clipboard.writeText(it.title || '') } catch (err) {} } },
+                  { sep: true },
+                  { label: lang === 'ar' ? 'حذف' : 'Delete', danger: true, onClick: () => remove(it) },
+                ])}>
                 <a className="thumb" href={it.url} target="_blank" rel="noreferrer"
                   style={it.thumb ? { backgroundImage: 'url("' + it.thumb + '")' } : { display: 'grid', placeItems: 'center' }}>
                   <span className="pf">{it.platform}</span>

@@ -1,6 +1,8 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
+import ContextMenu from './ContextMenu.jsx'
+import { ContextMenuProvider } from './ctxmenu.jsx'
 import './styles.css'
 import { initDB } from './db.js'
 
@@ -33,7 +35,12 @@ function Root() {
   }, [])
   if (error) return <Boot error={error} />
   if (!ready) return <Boot />
-  return <App />
+  return (
+    <ContextMenuProvider>
+      <App />
+      <ContextMenu />
+    </ContextMenuProvider>
+  )
 }
 
 createRoot(document.getElementById('root')).render(<Root />)

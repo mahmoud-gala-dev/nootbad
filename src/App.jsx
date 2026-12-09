@@ -7,6 +7,7 @@ import { maybeAutoBackup } from './backup.js'
 import LockScreen from './LockScreen.jsx'
 import QuickCapture from './QuickCapture.jsx'
 import { captureText } from './capture.js'
+import { useContextMenu } from './ctxmenu.jsx'
 import { dueNotes as pickDueNotes } from './reminders.js'
 import { maybeAutoBackup as maybeAutoGistBackup } from './autobackup.js'
 import {
@@ -131,6 +132,7 @@ export default function App() {
   const [startOpen, setStartOpen] = React.useState(false)
   const [helpOpen, setHelpOpen] = React.useState(false)
   const [captureOpen, setCaptureOpen] = React.useState(false)
+  const { open: openMenu } = useContextMenu()
   const [selected, setSelected] = React.useState(null)
   const [pending, setPending] = React.useState(null)
   const [stats, setStats] = React.useState({ notes: 0, media: 0, links: 0 })
@@ -315,7 +317,19 @@ export default function App() {
 
   return (
     <AppCtx.Provider value={ctx}>
-      <div className="desktop" onClick={() => setSelected(null)}>
+      <div className="desktop" onClick={() => setSelected(null)}
+        onContextMenu={(e) => {
+          if (e.target.closest('.icon-tile') || e.target.closest('.window') || e.target.closest('.ctx-menu')) return
+          openMenu(e, [
+            { label: lang === 'ar' ? 'بحث شامل' : 'Search everything', kbd: 'Ctrl+K', onClick: () => openApp('search') },
+            { label: lang === 'ar' ? 'التقاط سريع' : 'Quick capture', kbd: 'Ctrl+Shift+N', onClick: () => setCaptureOpen(true) },
+            { sep: true },
+            { label: lang === 'ar' ? 'إظهار سطح المكتب' : 'Show desktop', kbd: 'Ctrl+D', onClick: showDesktop },
+            { label: lang === 'ar' ? 'قائمة الاختصارات' : 'Shortcuts', kbd: 'F1', onClick: () => setHelpOpen(true) },
+            { sep: true },
+            { label: lang === 'ar' ? (theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الغامق') : (theme === 'dark' ? 'Light mode' : 'Dark mode'), onClick: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
+          ])
+        }}>
         <div className="icons-wrap">
           {APPS.map((a) => (
             <button key={a.id} className={'icon-tile' + (selected === a.id ? ' selected' : '')}

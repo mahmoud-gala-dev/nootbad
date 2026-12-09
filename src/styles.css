@@ -446,7 +446,7 @@ kbd { font-family: inherit; font-size: 11.5px; background: var(--surface-2); bor
 @media (max-width: 720px) { .ai-grid { grid-template-columns: 1fr; } }
 
 /* ---------- reminders ---------- */
-.rem-banner { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 70;
+.rem-banner { position: fixed; bottom: 58px; left: 50%; transform: translateX(-50%); z-index: 70;
   display: flex; align-items: center; gap: 10px; padding: 9px 12px; min-width: 320px; max-width: 560px;
   border-radius: 12px; border: 1px solid rgba(245,158,11,.55); background: rgba(245,158,11,.14);
   backdrop-filter: blur(8px); box-shadow: 0 12px 30px rgba(0,0,0,.35); }

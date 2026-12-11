@@ -10,8 +10,8 @@ describe('desktop layout', () => {
   })
 
   it('survives junk instead of throwing', () => {
-    expect(parseLayout('not json')).toEqual({ pos: {}, hidden: [] })
-    expect(parseLayout('{"pos":{"a":{"x":"oops"}},"hidden":"nope"}')).toEqual({ pos: {}, hidden: [] })
+    expect(parseLayout('not json')).toEqual({ pos: {}, hidden: [], closed: [] })
+    expect(parseLayout('{"pos":{"a":{"x":"oops"}},"hidden":"nope"}')).toEqual({ pos: {}, hidden: [], closed: [] })
   })
 
   it('round-trips positions and hidden apps', () => {

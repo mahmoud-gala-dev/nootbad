@@ -35,6 +35,8 @@ import Brief from './apps/Brief.jsx'
 import BugReport from './apps/BugReport.jsx'
 import DesktopPanel from './DesktopPanel.jsx'
 import { emptyLayout, parseLayout, withPos, resetPositions, toggleHidden, clampPos, parseWallpaper, wallpaperCss } from './desk.js'
+import ExternalGlyph from './ExternalGlyph.jsx'
+import { toApp as externalToApp, normalizeUrl, titleFromUrl } from './external.js'
 import Pricing from './apps/Pricing.jsx'
 import Focus from './apps/Focus.jsx'
 import Ask from './apps/Ask.jsx'
@@ -69,7 +71,7 @@ export const APPS = [
   { id: 'settings', cat: 'tools', nameKey: 'settings', Icon: SettingsIcon, grad: 'g-settings', w: 760, h: 580, C: Settings },
 ]
 
-const CATS = [['daily', 'grpDaily'], ['media', 'grpMedia'], ['dev', 'grpDev'], ['tools', 'grpTools']]
+const CATS = [['daily', 'grpDaily'], ['media', 'grpMedia'], ['dev', 'grpDev'], ['tools', 'grpTools'], ['ext', 'grpExt']]
 
 const appById = (id) => APPS.find((a) => a.id === id)
 const getSetting = (key) => { try { const r = one('SELECT value FROM settings WHERE key = ?', [key]); return r ? r.value : '' } catch (e) { return '' } }
@@ -167,6 +169,7 @@ export default function App() {
   const [wallpaper, setWallpaper] = React.useState(null)
   const [wallpaperUrl, setWallpaperUrl] = React.useState('')
   const [deskPanel, setDeskPanel] = React.useState(false)
+  const [externals, setExternals] = React.useState([])
   const [drag, setDrag] = React.useState(null)
   const [narrow, setNarrow] = React.useState(() => typeof window !== 'undefined' && window.innerWidth < 780)
   const wrapRef = React.useRef(null)
@@ -193,7 +196,26 @@ export default function App() {
   React.useEffect(() => {
     setLayout(parseLayout(getSetting('desk_layout')))
     setWallpaper(parseWallpaper(getSetting('wallpaper')))
+    loadExternals()
   }, [])
+
+  const loadExternals = React.useCallback(() => {
+    try { setExternals(all('SELECT * FROM external_apps ORDER BY id')) } catch (e) { setExternals([]) }
+  }, [])
+
+  const addExternal = React.useCallback((rawUrl, rawTitle) => {
+    const url = normalizeUrl(rawUrl)
+    if (!url) return { ok: false, error: 'الرابط مش صحيح' }
+    const title = String(rawTitle || '').trim() || titleFromUrl(url)
+    try { run('INSERT INTO external_apps (title, url, created_at) VALUES (?,?,?)', [title, url, new Date().toISOString()]) } catch (e) { return { ok: false, error: 'مقدرتش أحفظ' } }
+    loadExternals()
+    return { ok: true }
+  }, [loadExternals])
+
+  const removeExternal = React.useCallback((rowId) => {
+    try { run('DELETE FROM external_apps WHERE id = ?', [rowId]) } catch (e) {}
+    loadExternals()
+  }, [loadExternals])
 
   React.useEffect(() => {
     const onResize = () => setNarrow(window.innerWidth < 780)
@@ -396,7 +418,8 @@ export default function App() {
     ...APPS.map((a, i) => ['Ctrl + ' + (i + 1), t(a.nameKey)]),
   ]
 
-  const visibleApps = APPS.filter((a) => !layout.hidden.includes(a.id))
+  const allApps = React.useMemo(() => [...APPS, ...externals.map(externalToApp)], [externals])
+  const visibleApps = allApps.filter((a) => !layout.hidden.includes(a.id))
   const freeApps = narrow ? [] : visibleApps.filter((a) => layout.pos[a.id])
   const gridApps = visibleApps.filter((a) => narrow || !layout.pos[a.id])
 
@@ -434,19 +457,20 @@ export default function App() {
       className={'icon-tile' + (selected === a.id ? ' selected' : '') + (drag && drag.id === a.id ? ' dragging' : '')}
       style={drag && drag.id === a.id ? { ...(style || {}), transform: 'translate(' + drag.dx + 'px, ' + drag.dy + 'px)', zIndex: 60 } : style}
       onPointerDown={(e) => startDrag(e, a)}
-      onDoubleClick={() => openApp(a.id)}
+      onDoubleClick={() => (a.external ? window.open(a.url, '_blank', 'noopener,noreferrer') : openApp(a.id))}
       onClick={(e) => { e.stopPropagation(); setSelected(a.id) }}
       onContextMenu={(e) => {
         e.stopPropagation()
         openMenu(e, [
-          { label: lang === 'ar' ? 'افتح' : 'Open', onClick: () => openApp(a.id) },
+          { label: lang === 'ar' ? 'افتح' : 'Open', onClick: () => (a.external ? window.open(a.url, '_blank', 'noopener,noreferrer') : openApp(a.id)) },
+          ...(a.external ? [{ label: lang === 'ar' ? 'امسح البرنامج الخارجي' : 'Remove external app', onClick: () => removeExternal(a.rowId) }] : []),
           { label: lang === 'ar' ? 'إخفاء من سطح المكتب' : 'Hide from desktop', onClick: () => changeLayout(toggleHidden(layoutRef.current, a.id)) },
           { sep: true },
           { label: lang === 'ar' ? 'الخلفية والأيقونات' : 'Background & icons', onClick: () => setDeskPanel(true) },
         ])
       }}>
-      <span className={'icon-glyph ' + a.grad}><a.Icon size={27} /></span>
-      <span className="icon-label">{t(a.nameKey)}</span>
+      {a.external ? <ExternalGlyph app={a} /> : <span className={'icon-glyph ' + a.grad}><a.Icon size={27} /></span>}
+      <span className="icon-label">{a.external ? a.title : t(a.nameKey)}</span>
     </button>
   )
 
@@ -528,10 +552,10 @@ export default function App() {
           <div className="start-menu" onClick={(e) => e.stopPropagation()}>
             <h4>{t('apps')}</h4>
             <div className="start-grid">
-              {APPS.map((a) => (
-                <button key={a.id} className="start-item" onClick={() => openApp(a.id)}>
-                  <span className={'icon-glyph ' + a.grad}><a.Icon size={20} /></span>
-                  {t(a.nameKey)}
+              {allApps.map((a) => (
+                <button key={a.id} className="start-item" onClick={() => (a.external ? window.open(a.url, '_blank', 'noopener,noreferrer') : openApp(a.id))}>
+                  {a.external ? <ExternalGlyph app={a} size={20} /> : <span className={'icon-glyph ' + a.grad}><a.Icon size={20} /></span>}
+                  {a.external ? a.title : t(a.nameKey)}
                 </button>
               ))}
             </div>
@@ -546,7 +570,10 @@ export default function App() {
         {deskPanel && (
           <DesktopPanel
             lang={lang}
-            apps={APPS.map((a) => ({ ...a, label: t(a.nameKey) }))}
+            apps={allApps.map((a) => ({ ...a, label: a.external ? a.title : t(a.nameKey) }))}
+            externals={externals}
+            onAddExternal={addExternal}
+            onRemoveExternal={removeExternal}
             layout={layout}
             onChangeLayout={changeLayout}
             wallpaper={wallpaper}

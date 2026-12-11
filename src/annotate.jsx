@@ -11,6 +11,7 @@ export default function Annotator({ src, onCancel, onSave }) {
   const [tool, setTool] = React.useState('pen')
   const [color, setColor] = React.useState('#ef4444')
   const [size, setSize] = React.useState(4)
+  const [text, setText] = React.useState('')
   const pickTool = (k) => {
     setTool(k)
     if (k === 'highlight') { setColor('#fde047'); setSize(18) }
@@ -73,6 +74,16 @@ export default function Annotator({ src, onCancel, onSave }) {
         ctx.font = 'bold ' + Math.round(r * 1.15) + 'px sans-serif'
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
         ctx.fillText(String(s.n || 1), s.x1, s.y1 + 1)
+      } else if (s.tool === 'text') {
+        const px = Math.max(13, s.size * 4)
+        ctx.font = 'bold ' + px + 'px sans-serif'
+        ctx.textAlign = 'start'
+        ctx.textBaseline = 'top'
+        ctx.lineWidth = Math.max(2, px / 8)
+        ctx.strokeStyle = 'rgba(0,0,0,.55)'
+        ctx.strokeText(s.text, s.x1, s.y1)
+        ctx.fillStyle = s.color
+        ctx.fillText(s.text, s.x1, s.y1)
       } else if (s.tool === 'pen' && s.points) {
         ctx.beginPath()
         s.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)))
@@ -108,6 +119,12 @@ export default function Annotator({ src, onCancel, onSave }) {
 
   const down = (e) => {
     const p = pos(e)
+    if (tool === 'text') {
+      const t = text.trim()
+      if (!t) return
+      setStrokes((s) => [...s, { tool: 'text', color, size, x1: p.x, y1: p.y, text: t }])
+      return
+    }
     if (tool === 'num') {
       drawing.current = { tool, color, size, x1: p.x, y1: p.y, x2: p.x, y2: p.y, n: counter.current++ }
     } else {
@@ -136,10 +153,14 @@ export default function Annotator({ src, onCancel, onSave }) {
     <div className="annotator">
       <div className="ann-bar">
         <div className="seg">
-          {[['pen', lang === 'ar' ? 'قلم' : 'Pen'], ['arrow', lang === 'ar' ? 'سهم' : 'Arrow'], ['rect', lang === 'ar' ? 'مستطيل' : 'Box'], ['highlight', lang === 'ar' ? 'تمييز' : 'Highlight'], ['num', lang === 'ar' ? 'رقم' : 'Number'], ['blur', lang === 'ar' ? 'طمس' : 'Blur']].map(([k, label]) => (
+          {[['pen', lang === 'ar' ? 'قلم' : 'Pen'], ['arrow', lang === 'ar' ? 'سهم' : 'Arrow'], ['rect', lang === 'ar' ? 'مستطيل' : 'Box'], ['highlight', lang === 'ar' ? 'تمييز' : 'Highlight'], ['num', lang === 'ar' ? 'رقم' : 'Number'], ['text', lang === 'ar' ? 'نص' : 'Text'], ['blur', lang === 'ar' ? 'طمس' : 'Blur']].map(([k, label]) => (
             <button key={k} className={tool === k ? 'on' : ''} onClick={() => pickTool(k)}>{label}</button>
           ))}
         </div>
+        {tool === 'text' && (
+          <input className="input" style={{ width: 150, padding: '4px 8px', fontSize: 12 }} value={text}
+            onChange={(e) => setText(e.target.value)} placeholder={lang === 'ar' ? 'اكتب النص بعدين دوس على الصورة' : 'type, then click the image'} />
+        )}
         <div className="swatches">
           {COLORS.map((c) => (
             <button key={c} className={'swatch' + (color === c ? ' on' : '')} style={{ background: c }} onClick={() => setColor(c)} />

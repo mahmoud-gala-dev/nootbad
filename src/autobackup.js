@@ -12,7 +12,7 @@ export function backupDue(nowMs, lastIso) {
   return nowMs - t >= DAY_MS - 60000
 }
 
-export function backupStatus() {
+export function backupStatus(nowMs = Date.now()) {
   const token = getSetting('sync.token')
   const pass = getSetting('sync.pass')
   const last = getSetting('sync.lastBackup')
@@ -21,7 +21,7 @@ export function backupStatus() {
   if (!token || !pass) return { state: 'no_token', last, error: '', lastTry: tried }
   if (err) return { state: 'error', last, error: err, lastTry: tried }
   if (!last) return { state: 'never', last: '', error: '', lastTry: tried }
-  return { state: backupDue(Date.now(), last) ? 'due' : 'ok', last, error: '', lastTry: tried }
+  return { state: backupDue(nowMs, last) ? 'due' : 'ok', last, error: '', lastTry: tried }
 }
 
 export async function maybeAutoBackup({ force = false, nowMs = Date.now() } = {}) {

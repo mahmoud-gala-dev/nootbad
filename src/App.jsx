@@ -13,8 +13,12 @@ import { maybeAutoBackup as maybeAutoGistBackup } from './autobackup.js'
 import {
   NotepadIcon, ScreenIcon, MicIcon, ImageIcon, LinkIcon, SettingsIcon, SearchIcon,
   CloseIcon, MinIcon, MaxIcon, RestoreIcon, SunIcon, MoonIcon, GridIcon, LockGlyph, SparkIcon,
-  ClockIcon,
+  ClockIcon, WrenchIcon, DiffIcon, CalcIcon, PenIcon,
 } from './icons.jsx'
+import SnapAnnotate from './apps/SnapAnnotate.jsx'
+import DevBox from './apps/DevBox.jsx'
+import DiffTool from './apps/DiffTool.jsx'
+import Hours from './apps/Hours.jsx'
 import Notepad from './apps/Notepad.jsx'
 import ScreenRecorder from './apps/ScreenRecorder.jsx'
 import AudioRecorder from './apps/AudioRecorder.jsx'
@@ -37,6 +41,10 @@ export const APPS = [
   { id: 'images', nameKey: 'images', Icon: ImageIcon, grad: 'g-image', w: 940, h: 640, C: ImageSaver },
   { id: 'links', nameKey: 'links', Icon: LinkIcon, grad: 'g-link', w: 980, h: 640, C: LinkSaver },
   { id: 'ai', nameKey: 'aiConsole', Icon: SparkIcon, grad: 'g-ai', w: 1000, h: 680, C: AIConsole },
+  { id: 'annotate', nameKey: 'annotate', Icon: PenIcon, grad: 'g-annotate', w: 980, h: 700, C: SnapAnnotate },
+  { id: 'diff', nameKey: 'diffTool', Icon: DiffIcon, grad: 'g-diff', w: 1000, h: 700, C: DiffTool },
+  { id: 'devbox', nameKey: 'devbox', Icon: WrenchIcon, grad: 'g-dev', w: 960, h: 660, C: DevBox },
+  { id: 'hours', nameKey: 'hours', Icon: CalcIcon, grad: 'g-hours', w: 780, h: 620, C: Hours },
   { id: 'brief', nameKey: 'brief', Icon: GridIcon, grad: 'g-brief', w: 780, h: 620, C: Brief },
   { id: 'prompts', nameKey: 'prompts', Icon: SparkIcon, grad: 'g-prompt', w: 940, h: 620, C: Prompts },
   { id: 'snippets', nameKey: 'snippets', Icon: NotepadIcon, grad: 'g-code', w: 940, h: 620, C: Snippets },

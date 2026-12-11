@@ -177,6 +177,7 @@ html[data-theme='light'] .icon-label { text-shadow: 0 1px 3px rgba(255,255,255,.
 .chip-btn { border: 1px solid var(--border); background: var(--surface-2); color: var(--muted);
   border-radius: 9px; padding: 6px 9px; display: flex; align-items: center; gap: 5px; font-size: 12px; }
 .chip-btn:hover { color: var(--text); border-color: var(--border-strong); }
+.chip-btn.on { color: #fff; background: rgba(79,140,255,.25); border-color: rgba(79,140,255,.6); }
 
 /* ---------- start menu ---------- */
 .start-menu { position: absolute; bottom: calc(var(--tb-h) + 12px); left: 50%; transform: translateX(-50%);

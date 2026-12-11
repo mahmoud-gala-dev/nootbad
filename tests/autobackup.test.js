@@ -57,7 +57,7 @@ describe('automatic daily encrypted backup', () => {
     expect(getSetting('sync.gist')).toBe('gist42')
     expect(Date.parse(getSetting('sync.lastBackup'))).toBe(NOW)
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(backupStatus().state).toBe('ok')
+    expect(backupStatus(NOW).state).toBe('ok')
 
     const second = await maybeAutoBackup({ nowMs: NOW + 60 * 1000 })
     expect(second.reason).toBe('not_due')

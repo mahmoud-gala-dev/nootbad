@@ -18,6 +18,7 @@ export default function Annotator({ src, onCancel, onSave }) {
   }
   const [strokes, setStrokes] = React.useState([])
   const drawing = React.useRef(null)
+  const counter = React.useRef(1)
 
   const redraw = React.useCallback(() => {
     const c = canvasRef.current
@@ -49,6 +50,29 @@ export default function Annotator({ src, onCancel, onSave }) {
         ctx.lineTo(s.x2 - head * Math.cos(ang - 0.4), s.y2 - head * Math.sin(ang - 0.4))
         ctx.lineTo(s.x2 - head * Math.cos(ang + 0.4), s.y2 - head * Math.sin(ang + 0.4))
         ctx.closePath(); ctx.fill()
+      } else if (s.tool === 'blur') {
+        const x = Math.min(s.x1, s.x2), y = Math.min(s.y1, s.y2)
+        const w = Math.abs(s.x2 - s.x1), h = Math.abs(s.y2 - s.y1)
+        if (w > 2 && h > 2) {
+          const small = document.createElement('canvas')
+          const factor = 12
+          small.width = Math.max(1, Math.round(w / factor))
+          small.height = Math.max(1, Math.round(h / factor))
+          const sctx = small.getContext('2d')
+          sctx.drawImage(c, x, y, w, h, 0, 0, small.width, small.height)
+          ctx.save()
+          ctx.imageSmoothingEnabled = false
+          ctx.drawImage(small, 0, 0, small.width, small.height, x, y, w, h)
+          ctx.restore()
+        }
+      } else if (s.tool === 'num') {
+        const r = Math.max(14, s.size * 4)
+        ctx.beginPath(); ctx.arc(s.x1, s.y1, r, 0, Math.PI * 2)
+        ctx.fillStyle = s.color; ctx.fill()
+        ctx.fillStyle = '#fff'
+        ctx.font = 'bold ' + Math.round(r * 1.15) + 'px sans-serif'
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+        ctx.fillText(String(s.n || 1), s.x1, s.y1 + 1)
       } else if (s.tool === 'pen' && s.points) {
         ctx.beginPath()
         s.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)))
@@ -84,9 +108,13 @@ export default function Annotator({ src, onCancel, onSave }) {
 
   const down = (e) => {
     const p = pos(e)
-    drawing.current = tool === 'pen'
-      ? { tool, color, size, points: [p] }
-      : { tool, color, size, x1: p.x, y1: p.y, x2: p.x, y2: p.y }
+    if (tool === 'num') {
+      drawing.current = { tool, color, size, x1: p.x, y1: p.y, x2: p.x, y2: p.y, n: counter.current++ }
+    } else {
+      drawing.current = tool === 'pen'
+        ? { tool, color, size, points: [p] }
+        : { tool, color, size, x1: p.x, y1: p.y, x2: p.x, y2: p.y }
+    }
     setStrokes((s) => [...s, drawing.current])
   }
   const move = (e) => {
@@ -108,7 +136,7 @@ export default function Annotator({ src, onCancel, onSave }) {
     <div className="annotator">
       <div className="ann-bar">
         <div className="seg">
-          {[['pen', lang === 'ar' ? 'قلم' : 'Pen'], ['arrow', lang === 'ar' ? 'سهم' : 'Arrow'], ['rect', lang === 'ar' ? 'مستطيل' : 'Box'], ['highlight', lang === 'ar' ? 'تمييز' : 'Highlight']].map(([k, label]) => (
+          {[['pen', lang === 'ar' ? 'قلم' : 'Pen'], ['arrow', lang === 'ar' ? 'سهم' : 'Arrow'], ['rect', lang === 'ar' ? 'مستطيل' : 'Box'], ['highlight', lang === 'ar' ? 'تمييز' : 'Highlight'], ['num', lang === 'ar' ? 'رقم' : 'Number'], ['blur', lang === 'ar' ? 'طمس' : 'Blur']].map(([k, label]) => (
             <button key={k} className={tool === k ? 'on' : ''} onClick={() => pickTool(k)}>{label}</button>
           ))}
         </div>
@@ -119,8 +147,8 @@ export default function Annotator({ src, onCancel, onSave }) {
         </div>
         <input type="range" min="2" max="16" value={size} onChange={(e) => setSize(Number(e.target.value))} style={{ width: 90 }} />
         <span className="grow" />
-        <button className="iconbtn" title="undo" onClick={() => setStrokes((s) => s.slice(0, -1))}>↶</button>
-        <button className="iconbtn" title="clear" onClick={() => setStrokes([])}><TrashIcon size={14} /></button>
+        <button className="iconbtn" title="undo" onClick={() => setStrokes((s) => { const last = s[s.length - 1]; if (last && last.tool === 'num') counter.current = Math.max(1, counter.current - 1); return s.slice(0, -1) })}>↶</button>
+        <button className="iconbtn" title="clear" onClick={() => { setStrokes([]); counter.current = 1 }}><TrashIcon size={14} /></button>
         <button className="btn sm" onClick={onCancel}><CloseIcon size={13} /> {lang === 'ar' ? 'إلغاء' : 'Cancel'}</button>
         <button className="btn primary sm" onClick={save}><CheckIcon size={13} /> {lang === 'ar' ? 'حفظ نسخة مشروحة' : 'Save annotated copy'}</button>
       </div>

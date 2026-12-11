@@ -71,3 +71,13 @@ export const ArrowUpIcon = (p) => (
 export const ArrowDownIcon = (p) => (
   <S {...p}><path d="M12 5v14"/><path d="M6 13l6 6 6-6"/></S>
 )
+
+export const WrenchIcon = (p) => (
+  <S {...p}><path d="M14.7 6.3a3.7 3.7 0 0 0 5 5l-8.4 8.4a2.4 2.4 0 0 1-3.4 0l-1.6-1.6a2.4 2.4 0 0 1 0-3.4Z"/><path d="M6.5 6.5 4 4"/></S>
+)
+export const DiffIcon = (p) => (
+  <S {...p}><path d="M7 4v12"/><path d="M4 7h6"/><path d="M15 20v-6"/><path d="M12 17h6"/><path d="M7 20h4"/><path d="M13 4h6"/></S>
+)
+export const CalcIcon = (p) => (
+  <S {...p}><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/></S>
+)

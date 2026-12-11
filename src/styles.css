@@ -588,3 +588,16 @@ html[data-theme='light'] .code-edit .code-input { caret-color: #0f172a; }
 .code-edit .code-input::placeholder { color: var(--muted); }
 .code-edit .code-input::selection { background: rgba(79,140,255,.3); }
 .code-edit:focus-within { border-color: rgba(79,140,255,.65); box-shadow: 0 0 0 3px rgba(79,140,255,.15); }
+
+/* ---------- v1.11: wallpaper, free icon placement, app visibility ---------- */
+.icon-tile { user-select: none; -webkit-user-select: none; touch-action: none; }
+.icon-tile.dragging { cursor: grabbing; opacity: .92; box-shadow: 0 14px 30px rgba(0,0,0,.45); }
+.icons-wrap { position: absolute; }
+.desk-panel { width: 470px; max-width: calc(100vw - 28px); max-height: calc(100vh - 100px); overflow-y: auto; }
+.desk-sec { border-top: 1px solid var(--border); padding: 10px 0 4px; margin-top: 8px; }
+.desk-sec h4 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); }
+.bg-swatch { width: 44px; height: 34px; border-radius: 10px; border: 2px solid rgba(255,255,255,.18); cursor: pointer; }
+.bg-swatch.on { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79,140,255,.25); }
+.desk-apps { display: grid; gap: 2px; max-height: 240px; overflow-y: auto; }
+.desk-app-row { display: flex; align-items: center; gap: 9px; padding: 4px 2px; border-bottom: 1px dashed var(--border); }
+.desk-app-row:last-child { border-bottom: 0; }

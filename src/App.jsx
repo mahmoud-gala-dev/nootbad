@@ -1,7 +1,7 @@
 import React from 'react'
 import { AppCtx } from './ctx.jsx'
 import { makeT } from './i18n.js'
-import { storageStats, all, run } from './db.js'
+import { storageStats, all, run, one, idbGet, idbSet, idbDel } from './db.js'
 import { hasPassword } from './lock.js'
 import { maybeAutoBackup } from './backup.js'
 import LockScreen from './LockScreen.jsx'
@@ -33,6 +33,8 @@ import Dhikr from './apps/Dhikr.jsx'
 import Sessions from './apps/Sessions.jsx'
 import Brief from './apps/Brief.jsx'
 import BugReport from './apps/BugReport.jsx'
+import DesktopPanel from './DesktopPanel.jsx'
+import { emptyLayout, parseLayout, withPos, resetPositions, toggleHidden, clampPos, parseWallpaper, wallpaperCss } from './desk.js'
 import Pricing from './apps/Pricing.jsx'
 
 export const APPS = [
@@ -60,6 +62,8 @@ export const APPS = [
 const CATS = [['daily', 'grpDaily'], ['media', 'grpMedia'], ['dev', 'grpDev'], ['tools', 'grpTools']]
 
 const appById = (id) => APPS.find((a) => a.id === id)
+const getSetting = (key) => { try { const r = one('SELECT value FROM settings WHERE key = ?', [key]); return r ? r.value : '' } catch (e) { return '' } }
+const putSetting = (key, value) => { try { run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [key, value]) } catch (e) {} }
 const geomKey = (id) => 'nootbad.geom.' + id
 
 function loadGeom(app, wins) {
@@ -149,6 +153,15 @@ export default function App() {
   const { open: openMenu } = useContextMenu()
   const [selected, setSelected] = React.useState(null)
   const [pending, setPending] = React.useState(null)
+  const [layout, setLayout] = React.useState(emptyLayout)
+  const [wallpaper, setWallpaper] = React.useState(null)
+  const [wallpaperUrl, setWallpaperUrl] = React.useState('')
+  const [deskPanel, setDeskPanel] = React.useState(false)
+  const [drag, setDrag] = React.useState(null)
+  const [narrow, setNarrow] = React.useState(() => typeof window !== 'undefined' && window.innerWidth < 780)
+  const wrapRef = React.useRef(null)
+  const layoutRef = React.useRef(layout)
+  layoutRef.current = layout
   const [stats, setStats] = React.useState({ notes: 0, media: 0, links: 0 })
   const [locked, setLocked] = React.useState(false)
   const lastActivity = React.useRef(Date.now())
@@ -165,6 +178,28 @@ export default function App() {
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
     localStorage.setItem('nootbad.lang', lang)
   }, [lang])
+  // desktop layout + background live in the settings table, so they ride along
+  // in the backup
+  React.useEffect(() => {
+    setLayout(parseLayout(getSetting('desk_layout')))
+    setWallpaper(parseWallpaper(getSetting('wallpaper')))
+  }, [])
+
+  React.useEffect(() => {
+    const onResize = () => setNarrow(window.innerWidth < 780)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
+  React.useEffect(() => {
+    if (!wallpaper || wallpaper.kind !== 'image') { setWallpaperUrl(''); return }
+    let url = ''
+    idbGet('blobs', wallpaper.key).then((blob) => {
+      if (blob) { url = URL.createObjectURL(blob); setWallpaperUrl(url) }
+    }).catch(() => {})
+    return () => { if (url) URL.revokeObjectURL(url) }
+  }, [wallpaper])
+
   React.useEffect(() => {
     const refresh = () => setStats(storageStats())
     refresh()
@@ -190,6 +225,28 @@ export default function App() {
       clearInterval(idle)
     }
   }, [])
+
+  const changeLayout = React.useCallback((next) => {
+    const l = parseLayout(next)
+    layoutRef.current = l
+    setLayout(l)
+    putSetting('desk_layout', JSON.stringify(l))
+  }, [])
+
+  const changeWallpaper = React.useCallback((w) => {
+    const parsed = parseWallpaper(w)
+    setWallpaper(parsed)
+    putSetting('wallpaper', parsed ? JSON.stringify(parsed) : '')
+  }, [])
+
+  const pickWallpaperImage = React.useCallback(async (file) => {
+    if (!file || !String(file.type || '').startsWith('image/')) return
+    const key = 'wp-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
+    await idbSet('blobs', key, file)
+    const prev = wallpaper && wallpaper.kind === 'image' ? wallpaper.key : ''
+    changeWallpaper({ kind: 'image', key })
+    if (prev) { try { await idbDel('blobs', prev) } catch (e) {} }
+  }, [wallpaper, changeWallpaper])
 
   const focusWin = React.useCallback((id) => {
     setZTop((z) => z + 1)
@@ -329,14 +386,72 @@ export default function App() {
     ...APPS.map((a, i) => ['Ctrl + ' + (i + 1), t(a.nameKey)]),
   ]
 
+  const visibleApps = APPS.filter((a) => !layout.hidden.includes(a.id))
+  const freeApps = narrow ? [] : visibleApps.filter((a) => layout.pos[a.id])
+  const gridApps = visibleApps.filter((a) => narrow || !layout.pos[a.id])
+
+  const startDrag = (e, a) => {
+    if (e.button !== 0) return
+    const wrap = wrapRef.current
+    if (!wrap) return
+    const rect = e.currentTarget.getBoundingClientRect()
+    const wrapRect = wrap.getBoundingClientRect()
+    const base = { x: rect.left - wrapRect.left + wrap.scrollLeft, y: rect.top - wrapRect.top + wrap.scrollTop }
+    const sx = e.clientX, sy = e.clientY
+    let moved = false
+    const move = (ev) => {
+      const dx = ev.clientX - sx, dy = ev.clientY - sy
+      if (!moved && Math.abs(dx) + Math.abs(dy) < 6) return
+      moved = true
+      setDrag({ id: a.id, dx, dy })
+    }
+    const up = (ev) => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      setDrag(null)
+      if (!moved) return
+      const p = clampPos(base.x + (ev.clientX - sx), base.y + (ev.clientY - sy), {
+        width: wrap.clientWidth, height: Math.max(wrap.clientHeight, wrap.scrollHeight), tileW: 104, tileH: 114,
+      })
+      changeLayout(withPos(layoutRef.current, a.id, p.x, p.y))
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
+
+  const renderTile = (a, style) => (
+    <button key={a.id}
+      className={'icon-tile' + (selected === a.id ? ' selected' : '') + (drag && drag.id === a.id ? ' dragging' : '')}
+      style={drag && drag.id === a.id ? { ...(style || {}), transform: 'translate(' + drag.dx + 'px, ' + drag.dy + 'px)', zIndex: 60 } : style}
+      onPointerDown={(e) => startDrag(e, a)}
+      onDoubleClick={() => openApp(a.id)}
+      onClick={(e) => { e.stopPropagation(); setSelected(a.id) }}
+      onContextMenu={(e) => {
+        e.stopPropagation()
+        openMenu(e, [
+          { label: lang === 'ar' ? 'افتح' : 'Open', onClick: () => openApp(a.id) },
+          { label: lang === 'ar' ? 'إخفاء من سطح المكتب' : 'Hide from desktop', onClick: () => changeLayout(toggleHidden(layoutRef.current, a.id)) },
+          { sep: true },
+          { label: lang === 'ar' ? 'الخلفية والأيقونات' : 'Background & icons', onClick: () => setDeskPanel(true) },
+        ])
+      }}>
+      <span className={'icon-glyph ' + a.grad}><a.Icon size={27} /></span>
+      <span className="icon-label">{t(a.nameKey)}</span>
+    </button>
+  )
+
   return (
     <AppCtx.Provider value={ctx}>
-      <div className="desktop" onClick={() => setSelected(null)}
+      <div className="desktop" style={wallpaperCss(wallpaper, wallpaperUrl)} onClick={() => setSelected(null)}
         onContextMenu={(e) => {
           if (e.target.closest('.icon-tile') || e.target.closest('.window') || e.target.closest('.ctx-menu')) return
           openMenu(e, [
             { label: lang === 'ar' ? 'بحث شامل' : 'Search everything', kbd: 'Ctrl+K', onClick: () => openApp('search') },
             { label: lang === 'ar' ? 'التقاط سريع' : 'Quick capture', kbd: 'Ctrl+Shift+N', onClick: () => setCaptureOpen(true) },
+            { sep: true },
+            { label: lang === 'ar' ? 'الخلفية' : 'Background', onClick: () => setDeskPanel(true) },
+            { label: lang === 'ar' ? 'البرامج والأيقونات' : 'Apps & icons', onClick: () => setDeskPanel(true) },
+            { label: lang === 'ar' ? 'رتّب الأيقونات تلقائي' : 'Auto arrange icons', onClick: () => changeLayout(resetPositions(layoutRef.current)) },
             { sep: true },
             { label: lang === 'ar' ? 'إظهار سطح المكتب' : 'Show desktop', kbd: 'Ctrl+D', onClick: showDesktop },
             { label: lang === 'ar' ? 'قائمة الاختصارات' : 'Shortcuts', kbd: 'F1', onClick: () => setHelpOpen(true) },
@@ -344,24 +459,23 @@ export default function App() {
             { label: lang === 'ar' ? (theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الغامق') : (theme === 'dark' ? 'Light mode' : 'Dark mode'), onClick: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
           ])
         }}>
-        <div className="icons-wrap">
+        <div className="icons-wrap" ref={wrapRef}>
           {CATS.map(([cat, key]) => {
-            const list = APPS.filter((a) => a.cat === cat)
+            const list = gridApps.filter((a) => a.cat === cat)
             if (!list.length) return null
             return (
               <React.Fragment key={cat}>
                 <div className="desk-group">{t(key)}</div>
-                {list.map((a) => (
-                  <button key={a.id} className={'icon-tile' + (selected === a.id ? ' selected' : '')}
-                    onDoubleClick={() => openApp(a.id)}
-                    onClick={(e) => { e.stopPropagation(); setSelected(a.id) }}>
-                    <span className={'icon-glyph ' + a.grad}><a.Icon size={27} /></span>
-                    <span className="icon-label">{t(a.nameKey)}</span>
-                  </button>
-                ))}
+                {list.map((a) => renderTile(a))}
               </React.Fragment>
             )
           })}
+          {freeApps.map((a) => renderTile(a, { position: 'absolute', left: layout.pos[a.id].x, top: layout.pos[a.id].y, margin: 0 }))}
+          {visibleApps.length === 0 && (
+            <div className="desk-group" style={{ cursor: 'pointer' }} onClick={() => setDeskPanel(true)}>
+              {lang === 'ar' ? 'كل البرامج مخفية — دوس هنا تظهرها تاني' : 'All apps are hidden — tap here to show them'}
+            </div>
+          )}
         </div>
 
         <div className="widget">
@@ -419,6 +533,19 @@ export default function App() {
         )}
 
         <QuickCapture open={captureOpen} onClose={() => setCaptureOpen(false)} lang={lang} />
+        {deskPanel && (
+          <DesktopPanel
+            lang={lang}
+            apps={APPS.map((a) => ({ ...a, label: t(a.nameKey) }))}
+            layout={layout}
+            onChangeLayout={changeLayout}
+            wallpaper={wallpaper}
+            onChangeWallpaper={changeWallpaper}
+            onPickImage={pickWallpaperImage}
+            onClose={() => setDeskPanel(false)}
+          />
+        )}
+
         {helpOpen && (
           <div className="help-overlay" onClick={() => setHelpOpen(false)}>
             <div className="help-card" onClick={(e) => e.stopPropagation()}>

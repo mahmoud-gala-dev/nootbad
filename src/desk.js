@@ -1,0 +1,85 @@
+// Desktop layout: where each icon sits, which apps are hidden, and the
+// background. Pure helpers so the rules can be tested without a browser.
+
+export const GRADIENTS = {
+  dusk: 'linear-gradient(160deg,#0b1224 0%,#1b2a4a 45%,#2b1f4a 100%)',
+  ocean: 'linear-gradient(160deg,#04121f 0%,#0e2b46 55%,#12455c 100%)',
+  forest: 'linear-gradient(160deg,#06170f 0%,#123326 55%,#1c4a33 100%)',
+  ember: 'linear-gradient(160deg,#2a0f1f 0%,#4a1b2e 55%,#7a2f34 100%)',
+  graphite: 'linear-gradient(160deg,#0c0d10 0%,#191b21 55%,#24272f 100%)',
+  sand: 'linear-gradient(160deg,#f6efe4 0%,#e8dcc8 55%,#d9c9ae 100%)',
+}
+
+export const SOLIDS = ['#0b1224', '#101826', '#161616', '#1d2a35', '#2b2136', '#12312a', '#f4f1ea', '#e9eef5']
+
+export function emptyLayout() {
+  return { pos: {}, hidden: [] }
+}
+
+export function parseLayout(raw) {
+  try {
+    const v = typeof raw === 'string' ? JSON.parse(raw || '{}') : raw || {}
+    const pos = {}
+    for (const [id, p] of Object.entries(v.pos || {})) {
+      if (p && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y))) pos[id] = { x: Math.max(0, Math.round(Number(p.x))), y: Math.max(0, Math.round(Number(p.y))) }
+    }
+    const hidden = Array.isArray(v.hidden) ? v.hidden.filter((x) => typeof x === 'string') : []
+    return { pos, hidden: [...new Set(hidden)] }
+  } catch (e) {
+    return emptyLayout()
+  }
+}
+
+export function serializeLayout(layout) {
+  const l = parseLayout(layout)
+  return JSON.stringify(l)
+}
+
+export function withPos(layout, id, x, y) {
+  const l = parseLayout(layout)
+  return { ...l, pos: { ...l.pos, [id]: { x: Math.max(0, Math.round(Number(x) || 0)), y: Math.max(0, Math.round(Number(y) || 0)) } } }
+}
+
+export function resetPositions(layout) {
+  return { ...parseLayout(layout), pos: {} }
+}
+
+export function toggleHidden(layout, id) {
+  const l = parseLayout(layout)
+  const hidden = l.hidden.includes(id) ? l.hidden.filter((x) => x !== id) : [...l.hidden, id]
+  return { ...l, hidden }
+}
+
+export function isHidden(layout, id) {
+  return parseLayout(layout).hidden.includes(id)
+}
+
+// Keep a tile fully on the desk, whatever the window size.
+export function clampPos(x, y, { width = 0, height = 0, tileW = 104, tileH = 114 } = {}) {
+  const maxX = Math.max(0, width - tileW)
+  const maxY = Math.max(0, height - tileH)
+  return { x: Math.min(Math.max(0, Math.round(x)), maxX), y: Math.min(Math.max(0, Math.round(y)), maxY) }
+}
+
+export function parseWallpaper(raw) {
+  try {
+    const v = typeof raw === 'string' ? JSON.parse(raw || 'null') : raw
+    if (!v || !v.kind) return null
+    if (v.kind === 'gradient' && GRADIENTS[v.value]) return { kind: 'gradient', value: v.value }
+    if (v.kind === 'color' && /^#[0-9a-f]{6}$/i.test(String(v.value))) return { kind: 'color', value: v.value }
+    if (v.kind === 'image' && v.key) return { kind: 'image', key: String(v.key) }
+    return null
+  } catch (e) {
+    return null
+  }
+}
+
+// The inline style for the desktop element.
+export function wallpaperCss(wallpaper, imageUrl = '') {
+  const w = parseWallpaper(wallpaper)
+  if (!w) return undefined
+  if (w.kind === 'gradient') return { background: GRADIENTS[w.value] }
+  if (w.kind === 'color') return { background: w.value }
+  if (w.kind === 'image' && imageUrl) return { backgroundColor: '#0b1224', backgroundImage: 'url("' + imageUrl + '")', backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }
+  return undefined
+}

@@ -1,0 +1,63 @@
+import { describe, it, expect } from 'vitest'
+import {
+  emptyLayout, parseLayout, serializeLayout, withPos, resetPositions,
+  toggleHidden, isHidden, clampPos, parseWallpaper, wallpaperCss, GRADIENTS, SOLIDS,
+} from '../src/desk.js'
+
+describe('desktop layout', () => {
+  it('starts empty', () => {
+    expect(emptyLayout()).toEqual({ pos: {}, hidden: [] })
+  })
+
+  it('survives junk instead of throwing', () => {
+    expect(parseLayout('not json')).toEqual({ pos: {}, hidden: [] })
+    expect(parseLayout('{"pos":{"a":{"x":"oops"}},"hidden":"nope"}')).toEqual({ pos: {}, hidden: [] })
+  })
+
+  it('round-trips positions and hidden apps', () => {
+    let l = withPos(emptyLayout(), 'notepad', 120.4, -5)
+    l = toggleHidden(l, 'dhikr')
+    const back = parseLayout(serializeLayout(l))
+    expect(back.pos.notepad).toEqual({ x: 120, y: 0 })
+    expect(back.hidden).toEqual(['dhikr'])
+    expect(isHidden(back, 'dhikr')).toBe(true)
+  })
+
+  it('hides and shows again', () => {
+    let l = toggleHidden(emptyLayout(), 'links')
+    expect(isHidden(l, 'links')).toBe(true)
+    l = toggleHidden(l, 'links')
+    expect(isHidden(l, 'links')).toBe(false)
+  })
+
+  it('auto arrange keeps the hidden list', () => {
+    let l = withPos(toggleHidden(emptyLayout(), 'links'), 'notepad', 40, 60)
+    l = resetPositions(l)
+    expect(l.pos).toEqual({})
+    expect(l.hidden).toEqual(['links'])
+  })
+
+  it('keeps a tile inside the desk', () => {
+    expect(clampPos(-30, -10, { width: 400, height: 300 })).toEqual({ x: 0, y: 0 })
+    expect(clampPos(9999, 9999, { width: 400, height: 300 })).toEqual({ x: 296, y: 186 })
+  })
+})
+
+describe('wallpaper', () => {
+  it('accepts the built-in gradients and colours only', () => {
+    expect(parseWallpaper(JSON.stringify({ kind: 'gradient', value: 'ocean' }))).toEqual({ kind: 'gradient', value: 'ocean' })
+    expect(parseWallpaper(JSON.stringify({ kind: 'gradient', value: 'nope' }))).toBe(null)
+    expect(parseWallpaper(JSON.stringify({ kind: 'color', value: SOLIDS[0] }))).toEqual({ kind: 'color', value: SOLIDS[0] })
+    expect(parseWallpaper(JSON.stringify({ kind: 'color', value: 'red' }))).toBe(null)
+    expect(parseWallpaper(JSON.stringify({ kind: 'image', key: 'wp-1' }))).toEqual({ kind: 'image', key: 'wp-1' })
+    expect(parseWallpaper('')).toBe(null)
+  })
+
+  it('turns a wallpaper into the desktop style', () => {
+    expect(wallpaperCss({ kind: 'gradient', value: 'dusk' })).toEqual({ background: GRADIENTS.dusk })
+    expect(wallpaperCss({ kind: 'color', value: '#101826' })).toEqual({ background: '#101826' })
+    expect(wallpaperCss({ kind: 'image', key: 'wp-1' }, 'blob:x')).toMatchObject({ backgroundImage: 'url("blob:x")', backgroundSize: 'cover' })
+    expect(wallpaperCss({ kind: 'image', key: 'wp-1' }, '')).toBe(undefined)
+    expect(wallpaperCss(null)).toBe(undefined)
+  })
+})

@@ -13,7 +13,7 @@ import { maybeAutoBackup as maybeAutoGistBackup } from './autobackup.js'
 import {
   NotepadIcon, ScreenIcon, MicIcon, ImageIcon, LinkIcon, SettingsIcon, SearchIcon,
   CloseIcon, MinIcon, MaxIcon, RestoreIcon, SunIcon, MoonIcon, GridIcon, LockGlyph, SparkIcon,
-  ClockIcon, WrenchIcon, DiffIcon, CalcIcon, PenIcon, TagIcon,
+  ClockIcon, WrenchIcon, DiffIcon, CalcIcon, PenIcon, TagIcon, PlayIcon,
 } from './icons.jsx'
 import SnapAnnotate from './apps/SnapAnnotate.jsx'
 import DevBox from './apps/DevBox.jsx'
@@ -36,6 +36,7 @@ import BugReport from './apps/BugReport.jsx'
 import DesktopPanel from './DesktopPanel.jsx'
 import { emptyLayout, parseLayout, withPos, resetPositions, toggleHidden, clampPos, parseWallpaper, wallpaperCss } from './desk.js'
 import Pricing from './apps/Pricing.jsx'
+import Focus from './apps/Focus.jsx'
 
 export const APPS = [
   { id: 'search', cat: 'tools', nameKey: 'searchAll', Icon: SearchIcon, grad: 'g-search', w: 820, h: 600, C: Search },
@@ -50,6 +51,7 @@ export const APPS = [
   { id: 'devbox', cat: 'dev', nameKey: 'devbox', Icon: WrenchIcon, grad: 'g-dev', w: 960, h: 660, C: DevBox },
   { id: 'hours', cat: 'daily', nameKey: 'hours', Icon: CalcIcon, grad: 'g-hours', w: 780, h: 620, C: Hours },
   { id: 'pricing', cat: 'daily', nameKey: 'pricing', Icon: CalcIcon, grad: 'g-price', w: 860, h: 660, C: Pricing },
+  { id: 'focus', cat: 'daily', nameKey: 'focus', Icon: PlayIcon, grad: 'g-focus', w: 800, h: 700, C: Focus },
   { id: 'brief', cat: 'daily', nameKey: 'brief', Icon: GridIcon, grad: 'g-brief', w: 780, h: 620, C: Brief },
   { id: 'prompts', cat: 'dev', nameKey: 'prompts', Icon: SparkIcon, grad: 'g-prompt', w: 940, h: 620, C: Prompts },
   { id: 'snippets', cat: 'dev', nameKey: 'snippets', Icon: NotepadIcon, grad: 'g-code', w: 940, h: 620, C: Snippets },

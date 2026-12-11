@@ -106,7 +106,6 @@ export default function Focus() {
       setPhase('focus'); setTarget(target || 25 * 60); setBase(0); setStartedAt(null)
       persist(null)
     } else if (autoBreak) {
-      setRound((r) => Math.min(rounds, r + 1))
       setPhase('break')
       const bt = breakLen
       setTarget(bt); setBase(0)

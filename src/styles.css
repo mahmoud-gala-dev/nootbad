@@ -1,33 +1,18 @@
-/* Arabic UI face, self-hosted so GitHub Pages serves it from the same origin.
-   unicode-range keeps every Latin glyph on the existing stack, so Latin text is unchanged. */
+/* Arabic UI faces, self-hosted so GitHub Pages serves them from the same origin.
+   Alexandria is the default (one variable file, weights 100-900); IBM Plex Sans
+   Arabic stays behind it as an offline-capable fallback. unicode-range keeps
+   every Latin glyph on the existing stack, so Latin text is unchanged. */
 @font-face {
-  font-family: 'IBM Plex Sans Arabic';
+  font-family: 'Alexandria';
   font-style: normal;
-  font-weight: 400;
+  font-weight: 100 900;
   font-display: swap;
-  src: url('../fonts/plex-arabic-400.woff2') format('woff2');
+  src: url('../fonts/alexandria-arabic.woff2') format('woff2');
   unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
 }
-@font-face {
-  font-family: 'IBM Plex Sans Arabic';
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url('../fonts/plex-arabic-600.woff2') format('woff2');
-  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
-}
-@font-face {
-  font-family: 'IBM Plex Sans Arabic';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('../fonts/plex-arabic-700.woff2') format('woff2');
-  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
-}
-
 :root {
-  --font-ui: 'IBM Plex Sans Arabic', 'Cairo', 'Segoe UI', system-ui, -apple-system, 'Noto Sans Arabic', Tahoma, Arial, sans-serif;
-  --font-head: 'IBM Plex Sans Arabic', 'Readex Pro', 'Cairo', 'Segoe UI', system-ui, Tahoma, Arial, sans-serif;
+  --font-ui: 'Alexandria', 'IBM Plex Sans Arabic', 'Cairo', 'Segoe UI', system-ui, -apple-system, 'Noto Sans Arabic', Tahoma, Arial, sans-serif;
+  --font-head: 'Alexandria', 'IBM Plex Sans Arabic', 'Readex Pro', 'Cairo', 'Segoe UI', system-ui, Tahoma, Arial, sans-serif;
   --accent: #4f8cff;
   --accent-2: #8b5cf6;
   --ok: #34d399;
@@ -128,9 +113,9 @@ html[data-theme='light'] .w-sep { background: rgba(15,23,42,.12); }
 html[data-theme='light'] .desktop::after { opacity: .35; background-image: radial-gradient(rgba(15,23,42,.06) 1px, transparent 1px); }
 
 .icons-wrap { position: absolute; inset: 18px 18px calc(var(--tb-h) + 22px) 18px;
-  display: grid; grid-template-columns: repeat(auto-fill, 104px); grid-auto-rows: 106px;
+  display: grid; grid-template-columns: repeat(auto-fill, 104px); grid-auto-rows: 114px;
   gap: 6px; align-content: start; z-index: 1; }
-.icon-tile { width: 104px; height: 106px; border: 0; background: transparent; border-radius: 14px;
+.icon-tile { width: 104px; height: 114px; border: 0; background: transparent; border-radius: 14px;
   display: grid; justify-items: center; align-content: start; gap: 8px; padding: 10px 6px 6px;
   color: var(--text); transition: background .15s ease, transform .15s ease; }
 .icon-tile:hover { background: rgba(255,255,255,.09); }
@@ -140,7 +125,7 @@ html[data-theme='light'] .icon-tile:hover { background: rgba(255,255,255,.6); }
 .icon-glyph { width: 52px; height: 52px; border-radius: 15px; display: grid; place-items: center;
   color: #fff; box-shadow: 0 3px 8px rgba(6, 12, 28, .22); }
 html[data-theme='light'] .icon-glyph { box-shadow: 0 2px 6px rgba(16, 25, 43, .14); }
-.icon-label { font-size: 12.5px; line-height: 1.45; text-align: center; max-width: 96px;
+.icon-label { font-size: 12px; line-height: 1.4; text-align: center; max-width: 98px;
   text-shadow: 0 1px 3px rgba(0,0,0,.35); word-break: break-word; }
 html[data-theme='light'] .icon-label { text-shadow: 0 1px 3px rgba(255,255,255,.8); color: #10192b; }
 

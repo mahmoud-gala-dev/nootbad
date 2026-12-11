@@ -124,7 +124,7 @@ export default function Projects() {
                 </button>
                 <span className="grow" style={{ fontSize: 13, minWidth: 0 }}>
                   <span style={{ opacity: l.done ? .6 : 1 }}>{l.text || hostOf(l.url) || l.url}</span>
-                  <span className="small muted" dir="ltr"> · {hostOf(l.url)}</span>
+                  {l.text ? <span className="small muted" dir="ltr"> · {hostOf(l.url)}</span> : null}
                 </span>
                 <a className="iconbtn" href={l.url} target="_blank" rel="noreferrer" title={ar ? 'افتح' : 'open'}><ExternalIcon size={12} /></a>
                 <button className="iconbtn" onClick={() => delItem(l.id)}><TrashIcon size={12} /></button>

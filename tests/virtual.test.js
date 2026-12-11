@@ -33,3 +33,17 @@ describe('virtual list windowing', () => {
     expect(shouldVirtualize(61)).toBe(true)
   })
 })
+
+describe('incremental chunks for tall rows', () => {
+  it('starts with one chunk and grows by one', async () => {
+    const { initialCount, nextCount, hasMore, nearBottom } = await import('../src/incremental.js')
+    expect(initialCount(500)).toBe(40)
+    expect(initialCount(12)).toBe(12)
+    expect(nextCount(40, 500)).toBe(80)
+    expect(nextCount(480, 500)).toBe(500)
+    expect(hasMore(40, 500)).toBe(true)
+    expect(hasMore(500, 500)).toBe(false)
+    expect(nearBottom({ scrollTop: 900, scrollHeight: 1400, clientHeight: 600 })).toBe(true)
+    expect(nearBottom({ scrollTop: 0, scrollHeight: 4000, clientHeight: 600 })).toBe(false)
+  })
+})

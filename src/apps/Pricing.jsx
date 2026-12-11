@@ -96,7 +96,7 @@ export default function Pricing() {
         <span className="small muted">{ar ? 'الأرقام بتتخزن محليًا عشان ترجع تلاقيها.' : 'Inputs are saved locally.'}</span>
       </div>
 
-      {q.ok && <textarea className="textarea mono" rows={7} readOnly value={lines} style={{ fontSize: 12.5 }} />}
+      {q.ok && <textarea className="textarea mono" rows={7} readOnly value={lines} aria-label={lang === 'ar' ? 'ملخص العرض' : 'quote summary'} style={{ fontSize: 12.5 }} />}
     </div>
   )
 }

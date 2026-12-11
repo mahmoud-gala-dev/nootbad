@@ -24,6 +24,7 @@ import Taskbar from './shell/Taskbar.jsx'
 import Widget from './shell/Widget.jsx'
 import HelpOverlay from './shell/HelpOverlay.jsx'
 import ReminderBanner from './shell/ReminderBanner.jsx'
+import UndoToast from './components/UndoToast.jsx'
 import { openWindow, focusWindow, closeWindow, minimizeWindow, toggleMaximize, toggleShowDesktop, cycleTarget, geometryKey, nextZ } from './windows.js'
 
 // Every tool is its own chunk: opening the desktop no longer downloads the
@@ -446,6 +447,8 @@ export default function App() {
             onClose={() => setDeskPanel(false)}
           />
         )}
+
+        <UndoToast />
 
         {helpOpen && <HelpOverlay shortcuts={SHORTCUTS} lang={lang} onClose={() => setHelpOpen(false)} />}
 

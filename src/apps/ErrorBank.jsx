@@ -3,6 +3,7 @@ import { useApp } from '../ctx.jsx'
 import { all, run, nowISO } from '../db.js'
 import { filterErrors, errorCounts, errorTitle } from '../miniapps.js'
 import { PlusIcon, TrashIcon, CopyIcon, CheckIcon, SearchIcon, RefreshIcon, WrenchIcon } from '../icons.jsx'
+import { deleteRow } from '../undoBus.js'
 
 const VIEWS = [['all', 'الكل'], ['open', 'معلّق'], ['solved', 'محلول']]
 
@@ -38,7 +39,7 @@ export default function ErrorBank() {
     load()
   }
 
-  const del = (id) => { run('DELETE FROM error_entries WHERE id = ?', [id]); load() }
+  const del = (id) => { const row = rows.find((r) => r.id === id); if (row) deleteRow('error_entries', row, { refresh: load }) }
   const copy = async (text, id) => {
     try { await navigator.clipboard.writeText(text); setCopied(String(id)); setTimeout(() => setCopied(''), 1400) } catch (e) {}
   }

@@ -1,13 +1,17 @@
-# Workflows waiting to be enabled
+# CI
 
-These two files are the CI for Nootbad, but they cannot be pushed into `.github/workflows/`
-with a token that lacks the `workflow` scope (GitHub refuses that write).
+The workflows now live in `.github/workflows/` and run on every push to `main`:
 
-To turn them on, either:
+- `tests.yml` — `npm test` (the unit suite) plus a production build.
+- `smoke.yml` — builds, serves the result at `/nootbad/` the way GitHub Pages does,
+  opens every tool in Chrome with `scripts/smoke.mjs`, and fails on any console
+  error or a window that did not render. Screenshots are uploaded as an artifact.
+- `desktop.yml` — builds the Windows installer on `windows-latest` and uploads it.
 
-1. Open https://github.com/mahmoud-gala-dev/nootbad/new/main/.github/workflows and paste each
-   file there (same name), or
-2. Give the builder a GitHub token with the `workflow` scope and it will move them itself.
+`smoke.mjs` also runs locally:
 
-- `tests.yml` runs `npm test` (31 tests) on every push to main.
-- `desktop.yml` builds the Windows installer on `windows-latest` and uploads it as an artifact.
+```
+npm run build
+node scripts/smoke.mjs            # against http://localhost:4173/nootbad/
+SMOKE_URL=https://mahmoud-gala-dev.github.io/nootbad/ node scripts/smoke.mjs
+```

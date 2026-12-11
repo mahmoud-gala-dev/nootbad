@@ -2,3 +2,4 @@ node_modules/
 scripts/
 dist/
 .DS_Store
+desktop/app/

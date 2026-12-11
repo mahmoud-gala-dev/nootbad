@@ -2,7 +2,38 @@ const { app, BrowserWindow, globalShortcut, ipcMain, Tray, Menu, shell, nativeIm
 const path = require('path')
 const fs = require('fs')
 
-const APP_URL = process.env.NOOTBAD_URL || 'https://mahmoud-gala-dev.github.io/nootbad/'
+const LIVE_URL = 'https://mahmoud-gala-dev.github.io/nootbad/'
+const STATE_FILE = () => path.join(app.getPath('userData'), 'window-state.json')
+
+// A packaged build ships the app itself in ./app, so the desktop version opens
+// with no network at all. NOOTBAD_URL still overrides it, and without a bundled
+// build it falls back to the live site.
+function resolveApp() {
+  if (process.env.NOOTBAD_URL) return { url: process.env.NOOTBAD_URL, local: false }
+  const candidates = [
+    path.join(__dirname, 'app', 'index.html'),
+    path.join(process.resourcesPath || '', 'app', 'index.html'),
+  ]
+  for (const candidate of candidates) {
+    try { if (fs.existsSync(candidate)) return { url: 'file://' + candidate, local: true } } catch (e) {}
+  }
+  return { url: LIVE_URL, local: false }
+}
+
+const RESOLVED = resolveApp()
+const APP_URL = RESOLVED.url
+
+function readState() {
+  try { return JSON.parse(fs.readFileSync(STATE_FILE(), 'utf8')) || {} } catch (e) { return {} }
+}
+
+function writeState(patch) {
+  try {
+    const next = { ...readState(), ...patch }
+    fs.mkdirSync(path.dirname(STATE_FILE()), { recursive: true })
+    fs.writeFileSync(STATE_FILE(), JSON.stringify(next), 'utf8')
+  } catch (e) {}
+}
 const QUEUE_FILE = () => path.join(app.getPath('userData'), 'capture-queue.json')
 
 let mainWindow = null
@@ -45,9 +76,13 @@ function flushQueue() {
 }
 
 function createMainWindow() {
+  const saved = readState()
+  const bounds = saved.bounds && saved.bounds.width > 400 ? saved.bounds : { width: 1320, height: 860 }
   mainWindow = new BrowserWindow({
-    width: 1320,
-    height: 860,
+    width: bounds.width,
+    height: bounds.height,
+    x: bounds.x,
+    y: bounds.y,
     minWidth: 900,
     minHeight: 600,
     backgroundColor: '#0b0f18',
@@ -62,6 +97,8 @@ function createMainWindow() {
     },
   })
   mainWindow.loadURL(APP_URL)
+  mainWindow.on('resize', () => { if (mainWindow && !mainWindow.isDestroyed()) writeState({ bounds: mainWindow.getBounds() }) })
+  mainWindow.on('move', () => { if (mainWindow && !mainWindow.isDestroyed()) writeState({ bounds: mainWindow.getBounds() }) })
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url)
     return { action: 'deny' }
@@ -174,6 +211,7 @@ if (!gotLock) {
       url: APP_URL,
       platform: process.platform,
       queue: readQueue().length,
+      local: RESOLVED.local,
     }))
 
     app.on('activate', () => { if (mainWindow) mainWindow.show() })

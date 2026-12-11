@@ -84,7 +84,7 @@ export default function Brief() {
             <span className="muted">{fmtMinutes(h.minutes)}</span>
           </div>
         ))}
-        <textarea className="textarea mono" rows={6} readOnly value={report} style={{ fontSize: 12, marginTop: 8 }} />
+        <textarea className="textarea mono" rows={6} readOnly value={report} aria-label={ar ? 'تقرير اليوم' : 'daily report'} style={{ fontSize: 12, marginTop: 8 }} />
         <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
           <button className="btn primary sm" onClick={copyReport}>{copied ? <CheckIcon size={12} /> : <CopyIcon size={12} />} {ar ? 'انسخ التقرير' : 'copy report'}</button>
           <button className="btn sm" onClick={downloadReport}><DownloadIcon size={12} /> .md</button>

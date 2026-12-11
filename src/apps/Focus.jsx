@@ -250,7 +250,7 @@ export default function Focus() {
             onClick={() => setRounds(n)}>{n}</button>
         ))}
         <label className="row small" style={{ gap: 5 }}>
-          <input type="checkbox" checked={autoBreak} onChange={(e) => setAutoBreak(e.target.checked)} />
+          <input type="checkbox" aria-label={ar ? 'استراحة تلقائية' : 'auto break'} checked={autoBreak} onChange={(e) => setAutoBreak(e.target.checked)} />
           {ar ? 'راحة تلقائية بعد كل جلسة' : 'auto break'}
         </label>
       </div>

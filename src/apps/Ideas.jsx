@@ -3,6 +3,7 @@ import { useApp } from '../ctx.jsx'
 import { all, run, nowISO } from '../db.js'
 import { filterIdeas, ideaCounts, ideasToMarkdown, ideasToCsv, ideasToTrellisBackup } from '../miniapps.js'
 import { PlusIcon, TrashIcon, CopyIcon, CheckIcon, DownloadIcon, SearchIcon, SparkIcon } from '../icons.jsx'
+import { deleteRow } from '../undoBus.js'
 
 const STATUS = [['new', 'جديد'], ['done', 'منجز'], ['later', 'مؤجل']]
 const NEXT = { new: 'done', done: 'later', later: 'new' }
@@ -38,7 +39,7 @@ export default function Ideas() {
     load()
   }
   const cycle = (row) => { run('UPDATE ideas SET status = ? WHERE id = ?', [NEXT[row.status] || 'new', row.id]); load() }
-  const del = (id) => { run('DELETE FROM ideas WHERE id = ?', [id]); load() }
+  const del = (id) => { const row = rows.find((r) => r.id === id); if (row) deleteRow('ideas', row, { refresh: load }) }
 
   const shown = filterIdeas(rows, { query: q, status })
   const c = ideaCounts(rows)
@@ -102,7 +103,7 @@ export default function Ideas() {
               {i.kind === 'task' ? (ar ? 'مهمة' : 'task') : (ar ? 'فكرة' : 'idea')} · {i.status === 'new' ? (ar ? 'جديد' : 'new') : i.status === 'done' ? (ar ? 'منجز' : 'done') : (ar ? 'مؤجل' : 'later')}
             </div>
           </div>
-          <button className="iconbtn" onClick={() => del(i.id)}><TrashIcon size={13} /></button>
+          <button className="iconbtn" title={ar ? 'احذف' : 'delete'} aria-label={ar ? 'احذف الفكرة' : 'delete idea'} onClick={() => del(i.id)}><TrashIcon size={13} /></button>
         </div>
       ))}
     </div>

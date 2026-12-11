@@ -3,6 +3,7 @@ import { useApp } from '../ctx.jsx'
 import { useContextMenu } from '../ctxmenu.jsx'
 import { all, run, nowISO } from '../db.js'
 import { LinkIcon, PlusIcon, TrashIcon, ExternalIcon, SearchIcon, TagIcon, FilmIcon, CopyIcon, CloseIcon, DownloadIcon, PlayIcon } from '../icons.jsx'
+import { deleteRow } from '../undoBus.js'
 
 const parseTags = (s) => s.split(',').map((x) => x.trim()).filter(Boolean)
 
@@ -154,7 +155,7 @@ export default function LinkSaver() {
 
   const remove = (item) => {
     if (!confirm(t('confirmDelete'))) return
-    run('DELETE FROM links WHERE id = ?', [item.id])
+    deleteRow('links', item, { refresh: load })
     load()
   }
 

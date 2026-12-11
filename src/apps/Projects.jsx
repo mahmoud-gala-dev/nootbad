@@ -3,6 +3,7 @@ import { useApp } from '../ctx.jsx'
 import { all, run, nowISO } from '../db.js'
 import { filterProjects, projectItems, projectProgress, projectStatusLabel, nextProjectStatus, hostOf } from '../miniapps.js'
 import { PlusIcon, TrashIcon, CheckIcon, ExternalIcon, LinkIcon, NotepadIcon, GridIcon } from '../icons.jsx'
+import { deleteRow } from '../undoBus.js'
 
 export default function Projects() {
   const { lang } = useApp()
@@ -53,7 +54,7 @@ export default function Projects() {
     setLinkUrl(''); setLinkLabel(''); touch(activeId); load()
   }
   const toggleItem = (it) => { run('UPDATE project_items SET done = ? WHERE id = ?', [it.done ? 0 : 1, it.id]); load() }
-  const delItem = (id) => { run('DELETE FROM project_items WHERE id = ?', [id]); load() }
+  const delItem = (id) => { const row = (items || []).find((i) => i.id === id); if (row) deleteRow('project_items', row, { refresh: load }) }
 
   const shown = filterProjects(projects, { query: q })
   const active = projects.find((p) => p.id === activeId) || null

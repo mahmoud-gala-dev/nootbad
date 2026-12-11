@@ -3,6 +3,7 @@ import { useApp } from '../ctx.jsx'
 import { hoursBetween, fmtMinutes, hoursCsv } from '../devtools.js'
 import { all, run } from '../db.js'
 import { PlusIcon, TrashIcon, CopyIcon, CheckIcon, DownloadIcon } from '../icons.jsx'
+import { deleteRow } from '../undoBus.js'
 
 const LEGACY = 'nootbad.hours.entries'
 const pad = (n) => String(n).padStart(2, '0')
@@ -56,7 +57,7 @@ export default function Hours() {
     reload()
   }
 
-  const del = (id) => { run('DELETE FROM work_hours WHERE id = ?', [id]); reload() }
+  const del = (id) => { const row = (list || []).find((r) => r.id === id); if (row) deleteRow('work_hours', row, { refresh: reload }) }
   const clearAll = () => { run('DELETE FROM work_hours'); reload() }
 
   const report = () => {

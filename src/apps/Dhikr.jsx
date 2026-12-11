@@ -3,6 +3,7 @@ import { useApp } from '../ctx.jsx'
 import { all, run, nowISO } from '../db.js'
 import { fmtShort } from '../fmt.js'
 import { PlusIcon, TrashIcon, RefreshIcon } from '../icons.jsx'
+import { deleteRow } from '../undoBus.js'
 
 const PRESETS = [
   { name: 'سبحان الله', target: 33 },
@@ -46,7 +47,7 @@ export default function Dhikr() {
     run('INSERT INTO dhikr (name, count, target, updated_at) VALUES (?,?,?,?)', [name.trim(), 0, 33, nowISO()])
     const r = load(); setActiveId(r[0].id)
   }
-  const del = (row) => { if (!confirm(ar ? 'حذف الذكر؟' : 'Delete?')) return; run('DELETE FROM dhikr WHERE id = ?', [row.id]); load() }
+  const del = (row) => { if (!confirm(ar ? 'حذف الذكر؟' : 'Delete?')) return; deleteRow('dhikr', row, { refresh: load }) }
 
   const pct = active ? Math.min(100, Math.round(((active.count || 0) / (active.target || 33)) * 100)) : 0
 

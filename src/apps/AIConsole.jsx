@@ -254,7 +254,7 @@ export default function AIConsole() {
                 <label className="ai-field">
                   <span>{ar ? 'الموديل' : 'Model'}</span>
                   <div className="row" style={{ gap: 6 }}>
-                    <input className="input" dir="ltr" value={r.model || ''} onChange={(e) => patch(def.pid, { model: e.target.value })} list={'models-' + def.pid} />
+                    <input className="input" dir="ltr" aria-label={ar ? 'الموديل' : 'model'} value={r.model || ''} onChange={(e) => patch(def.pid, { model: e.target.value })} list={'models-' + def.pid} />
                     <datalist id={'models-' + def.pid}>{(models[def.pid] || []).map((x) => <option key={x} value={x} />)}</datalist>
                     <button className="iconbtn" title={ar ? 'جلب الموديلات' : 'fetch models'} onClick={() => fetchModels(def.pid)} disabled={!!busy[def.pid]}><RefreshIcon size={13} /></button>
                   </div>
@@ -263,7 +263,7 @@ export default function AIConsole() {
 
                 <label className="ai-field wide">
                   <span>Base URL</span>
-                  <input className="input" dir="ltr" value={r.base_url || def.base || ''}
+                  <input className="input" dir="ltr" aria-label={ar ? 'الرابط الأساسي' : 'base url'} value={r.base_url || def.base || ''}
                     onChange={(e) => patch(def.pid, { base_url: e.target.value })} />
                   {def.needsAccount && <span className="small muted" dir="ltr">{resolvedBase(r) || def.base}</span>}
                 </label>
@@ -282,7 +282,7 @@ export default function AIConsole() {
                   </>
                 )}
                 <label className="small" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <input type="checkbox" checked={!!r.enabled} onChange={(e) => patch(def.pid, { enabled: e.target.checked ? 1 : 0 })} />
+                  <input type="checkbox" aria-label={ar ? 'مزوّد مفعّل' : 'provider enabled'} checked={!!r.enabled} onChange={(e) => patch(def.pid, { enabled: e.target.checked ? 1 : 0 })} />
                   {ar ? 'في سلسلة الاحتياط' : 'in fallback chain'}
                 </label>
               </div>

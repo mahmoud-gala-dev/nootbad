@@ -3,6 +3,7 @@ import { useApp } from '../ctx.jsx'
 import { all, one, run, nowISO } from '../db.js'
 import { METHODS, buildRequest, prettyBody, compareResponses, summaryLine, statusTone, looksJson } from '../apiclient.js'
 import { PlusIcon, TrashIcon, CopyIcon, CheckIcon, PlayIcon, DiffIcon } from '../icons.jsx'
+import { deleteRow } from '../undoBus.js'
 
 const blank = { name: '', method: 'GET', url: '', headers: '', body: '' }
 
@@ -50,10 +51,11 @@ export default function ApiClient() {
   }
 
   const remove = (id) => {
+    const row = rows.find((r) => r.id === id)
+    if (!row) return
     run('DELETE FROM api_responses WHERE request_id = ?', [id])
-    run('DELETE FROM api_requests WHERE id = ?', [id])
     if (active === id) startNew()
-    load()
+    deleteRow('api_requests', row, { refresh: load })
   }
 
   const send = async () => {

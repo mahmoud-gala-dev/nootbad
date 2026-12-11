@@ -8,6 +8,7 @@ const LANGS = ['javascript', 'typescript', 'python', 'html', 'css', 'sql', 'bash
 
 import hljs from 'highlight.js/lib/common'
 import { useContextMenu } from '../ctxmenu.jsx'
+import { deleteRow } from '../undoBus.js'
 
 const HLJS_LANG = { html: 'xml', other: '', bash: 'bash', json: 'json', sql: 'sql', css: 'css', python: 'python', typescript: 'typescript', javascript: 'javascript' }
 
@@ -50,7 +51,9 @@ export default function Snippets() {
   }
   const remove = (id) => {
     if (!confirm(ar ? 'حذف الكود؟' : 'Delete snippet?')) return
-    run('DELETE FROM snippets WHERE id = ?', [id])
+    const gone = (items || []).find((r) => r.id === id)
+    if (gone) deleteRow('snippets', gone, { refresh: load })
+    else run('DELETE FROM snippets WHERE id = ?', [id])
     const rows = load()
     if (rows.length) select(rows[0]); else { setActiveId(null); setDraft({ title: '', lang: 'javascript', code: '', note: '' }) }
   }

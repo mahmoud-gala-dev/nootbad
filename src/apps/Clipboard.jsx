@@ -4,6 +4,7 @@ import { all, run, nowISO } from '../db.js'
 import { normalizeClip, shouldStore, filterClips, preview, counts, pruneIds, kindOf, CLIP_LIMIT } from '../clipboard.js'
 import { CopyIcon, TrashIcon, PinIcon, CheckIcon, SearchIcon, PlusIcon } from '../icons.jsx'
 import { fmtShort } from '../fmt.js'
+import { deleteRow } from '../undoBus.js'
 
 const KINDS = [['all', 'الكل', 'All'], ['text', 'نص', 'Text'], ['url', 'روابط', 'Links'], ['code', 'كود', 'Code']]
 
@@ -63,7 +64,7 @@ export default function Clipboard() {
   }
 
   const togglePin = (row) => { run('UPDATE clipboard_items SET pinned = ? WHERE id = ?', [row.pinned ? 0 : 1, row.id]); load() }
-  const remove = (row) => { run('DELETE FROM clipboard_items WHERE id = ?', [row.id]); load() }
+  const remove = (row) => { deleteRow('clipboard_items', row, { refresh: load }) }
   const clearAll = () => {
     if (!confirm(ar ? 'هيتمسح كل سجل الحافظة ما عدا المثبّت. متأكد؟' : 'Clear clipboard history except pinned items?')) return
     run('DELETE FROM clipboard_items WHERE pinned = 0')

@@ -3,6 +3,7 @@ import { useApp } from '../ctx.jsx'
 import { all, run, nowISO } from '../db.js'
 import { parseTags, filterCards, folderNames, copyAllText, cardTitle, counts } from '../ask.js'
 import { PlusIcon, TrashIcon, CopyIcon, CheckIcon, PinIcon, SearchIcon, DownloadIcon, RefreshIcon, ArrowUpIcon, TagIcon, NotepadIcon } from '../icons.jsx'
+import { initialCount, nextCount, nearBottom, hasMore } from '../incremental.js'
 
 const VIEWS = [
   ['all', 'الكل'],
@@ -22,6 +23,8 @@ export default function Ask() {
   const [folderDraft, setFolderDraft] = React.useState('')
   const [copied, setCopied] = React.useState('')
   const [lastDeleted, setLastDeleted] = React.useState(null)
+  // big card lists grow in chunks instead of drawing every card at once
+  const [limit, setLimit] = React.useState(40)
   const timers = React.useRef({})
 
   const load = React.useCallback(() => {
@@ -114,6 +117,7 @@ export default function Ask() {
   }
 
   const shown = React.useMemo(() => filterCards(cards, { query: q, view, folder }), [cards, q, view, folder])
+  React.useEffect(() => { setLimit(initialCount(shown.length)) }, [q, view, folder, shown.length])
   const c = counts(cards)
   const folderList = folderNames(cards, folders)
 
@@ -158,7 +162,8 @@ export default function Ask() {
         </div>
       )}
 
-      <div className="grow scroll pad" style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
+      <div className="grow scroll pad" style={{ display: 'grid', gap: 10, alignContent: 'start' }}
+        onScroll={(e) => { if (nearBottom(e.currentTarget) && hasMore(limit, shown.length)) setLimit((n) => nextCount(n, shown.length)) }}>
         {!cards.length && (
           <div className="empty">
             <NotepadIcon size={28} />
@@ -167,7 +172,7 @@ export default function Ask() {
           </div>
         )}
         {cards.length > 0 && !shown.length && <div className="empty"><SearchIcon size={24} /><span>{ar ? 'مفيش نتائج' : 'No results'}</span></div>}
-        {shown.map((card) => {
+        {shown.slice(0, limit).map((card) => {
           const open = editing === card.id
           return (
             <div key={card.id} className="card ask-card" data-test="ask-card" data-id={card.id} style={{ display: 'grid', gap: 8, borderColor: card.pinned ? 'rgba(245,158,11,.55)' : undefined }}>

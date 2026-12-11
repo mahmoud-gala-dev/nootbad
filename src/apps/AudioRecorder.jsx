@@ -172,18 +172,18 @@ export default function AudioRecorder() {
         <div className="pad" style={{ borderBottom: '1px solid var(--border)' }}>
           <div className="switch">
             <span>{t('mic')}</span>
-            <button className="toggle on" disabled />
+            <button className="toggle on" aria-label={ar ? 'الميكروفون شغال' : 'microphone'} aria-pressed={true} disabled />
           </div>
           <div className="switch">
             <span>{t('systemAudio')}</span>
-            <button className={'toggle' + (sys ? ' on' : '')} onClick={() => setSys(!sys)} disabled={recording} />
+            <button className={'toggle' + (sys ? ' on' : '')} aria-label={ar ? 'صوت النظام' : 'system audio'} aria-pressed={!!sys} onClick={() => setSys(!sys)} disabled={recording} />
           </div>
           <div className="switch">
             <span>
               {lang === 'ar' ? 'تحويل الكلام لنص' : 'Live transcript'}
               {!canTranscribe && <span className="small muted"> ({lang === 'ar' ? 'غير مدعوم هنا' : 'unsupported'})</span>}
             </span>
-            <button className={'toggle' + (transcribe ? ' on' : '')} onClick={() => setTranscribe(!transcribe)} disabled={recording || !canTranscribe} />
+            <button className={'toggle' + (transcribe ? ' on' : '')} aria-label={ar ? 'تفريغ صوتي' : 'transcribe'} aria-pressed={!!transcribe} onClick={() => setTranscribe(!transcribe)} disabled={recording || !canTranscribe} />
           </div>
           {transcribe && canTranscribe && (
             <div className="small muted" style={{ marginBottom: 8, maxHeight: 64, overflow: 'auto', lineHeight: 1.6 }}>

@@ -1,0 +1,44 @@
+name: browser smoke
+
+# Opens every tool in a real Chrome on the built site and fails if any of them
+# throws. This is the check that would have caught a missing icon crashing the
+# whole desktop.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install dependencies
+        run: npm ci || npm install --no-audit --no-fund
+      - name: Build
+        run: npm run build
+      - name: Serve the build at /nootbad/ like GitHub Pages does
+        run: |
+          mkdir -p site
+          ln -s "$PWD/dist" site/nootbad
+          cd site && (python3 -m http.server 4173 >/tmp/serve.log 2>&1 &)
+          sleep 2
+          curl -sf -o /dev/null http://localhost:4173/nootbad/ && echo "server up"
+      - name: Open every tool
+        env:
+          SMOKE_URL: http://localhost:4173/nootbad/
+          SMOKE_SHOTS: '1'
+          SMOKE_OUT: ${{ github.workspace }}/smoke-shots
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node scripts/smoke.mjs
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-screenshots
+          path: smoke-shots
+          if-no-files-found: warn

@@ -6,6 +6,8 @@ import { fmtShort, fmtTime } from '../fmt.js'
 import { useContextMenu } from '../ctxmenu.jsx'
 import { saveRevision, listRevisions, restoreRevision } from '../revisions.js'
 import { PlusIcon, TrashIcon, SearchIcon, PinIcon, CheckIcon, TagIcon, NotepadIcon, CloseIcon, ClockIcon } from '../icons.jsx'
+import { deleteRow } from '../undoBus.js'
+import VirtualList from '../components/VirtualList.jsx'
 
 const parseTags = (s) => s.split(',').map((x) => x.trim()).filter(Boolean)
 const ORDER = 'ORDER BY pinned DESC, updated_at DESC'
@@ -110,7 +112,9 @@ export default function Notepad() {
 
   const removeNote = (id) => {
     if (!confirm(t('confirmDelete'))) return
-    run('DELETE FROM notes WHERE id = ?', [id])
+    const gone = (notes || []).find((n) => n.id === id)
+    if (gone) deleteRow('notes', gone, { refresh: refresh })
+    else run('DELETE FROM notes WHERE id = ?', [id])
     const rows = refresh()
     const nextTabs = tabs.filter((x) => x !== id)
     setTabs(nextTabs)
@@ -190,9 +194,8 @@ export default function Notepad() {
             </div>
           )}
         </div>
-        <div className="note-list grow scroll">
-          {filtered.length === 0 && <div className="empty" style={{ padding: '24px 12px' }}><NotepadIcon size={26} /><span>{t('noNotes')}</span></div>}
-          {filtered.map((n) => (
+        {filtered.length === 0 && <div className="empty" style={{ padding: '24px 12px' }}><NotepadIcon size={26} /><span>{t('noNotes')}</span></div>}
+        <VirtualList className="note-list grow scroll" items={filtered} gap={4} render={(n) => (
             <button key={n.id} className={'note-item' + (n.id === activeId ? ' active' : '')} onClick={() => select(n)}
               onContextMenu={(e) => {
                 const ar = lang === 'ar'
@@ -221,8 +224,7 @@ export default function Notepad() {
                 {n.folder ? n.folder + ' · ' : ''}<span dir="ltr">{fmtShort(n.updated_at)}</span>
               </span>
             </button>
-          ))}
-        </div>
+        )} />
         <div className="pad small muted" style={{ borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between' }}>
           <span>{notes.length} {t('items')}</span>
           <span>{folders.length} {lang === 'ar' ? 'مجلد' : 'folders'}</span>

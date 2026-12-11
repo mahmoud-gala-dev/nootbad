@@ -78,12 +78,12 @@ export default function DiffTool() {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <div className="field" style={{ margin: 0 }}>
           <label>{ar ? 'النسخة القديمة' : 'Old'}</label>
-          <textarea className="textarea mono" dir="ltr" rows={10} value={a} onChange={(e) => setA(e.target.value)} style={mono}
+          <textarea className="textarea mono" dir="ltr" rows={10} value={a} aria-label={ar ? 'النص الأول' : 'first text'} onChange={(e) => setA(e.target.value)} style={mono}
             onDrop={(e) => dropFile(e, setA)} onDragOver={(e) => e.preventDefault()} />
         </div>
         <div className="field" style={{ margin: 0 }}>
           <label>{ar ? 'النسخة الجديدة' : 'New'}</label>
-          <textarea className="textarea mono" dir="ltr" rows={10} value={b} onChange={(e) => setB(e.target.value)} style={mono}
+          <textarea className="textarea mono" dir="ltr" rows={10} value={b} aria-label={ar ? 'النص التاني' : 'second text'} onChange={(e) => setB(e.target.value)} style={mono}
             onDrop={(e) => dropFile(e, setB)} onDragOver={(e) => e.preventDefault()} />
         </div>
       </div>

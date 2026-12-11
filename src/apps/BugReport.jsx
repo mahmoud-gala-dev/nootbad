@@ -123,7 +123,7 @@ export default function BugReport() {
 
       <div className="card" style={{ display: 'grid', gap: 8 }}>
         <b>{ar ? 'البلاغ جاهز' : 'Your report'}</b>
-        <textarea className="textarea mono" dir={ar ? 'rtl' : 'ltr'} rows={12} readOnly value={report} style={{ fontSize: 12 }} />
+        <textarea className="textarea mono" dir={ar ? 'rtl' : 'ltr'} rows={12} readOnly value={report} aria-label={ar ? 'البلاغ جاهز' : 'ready report'} style={{ fontSize: 12 }} />
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <button className="btn primary sm" onClick={copy}>{copied ? <CheckIcon size={12} /> : <CopyIcon size={12} />} {ar ? 'انسخ البلاغ' : 'copy report'}</button>
           <button className="btn sm" onClick={() => download('bug-report.md', report)}><DownloadIcon size={12} /> .md</button>

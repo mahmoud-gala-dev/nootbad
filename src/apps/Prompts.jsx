@@ -3,6 +3,8 @@ import { useApp } from '../ctx.jsx'
 import { all, run, nowISO } from '../db.js'
 import { matches } from '../text.js'
 import { PlusIcon, TrashIcon, CopyIcon, SearchIcon, CheckIcon, SparkIcon } from '../icons.jsx'
+import { deleteRow } from '../undoBus.js'
+import VirtualList from '../components/VirtualList.jsx'
 
 const varsOf = (body) => {
   const set = new Set()
@@ -44,7 +46,9 @@ export default function Prompts() {
   }
   const remove = (id) => {
     if (!confirm(ar ? 'حذف البرومبت؟' : 'Delete prompt?')) return
-    run('DELETE FROM prompts WHERE id = ?', [id])
+    const gone = (items || []).find((r) => r.id === id)
+    if (gone) deleteRow('prompts', gone, { refresh: load })
+    else run('DELETE FROM prompts WHERE id = ?', [id])
     const rows = load()
     if (rows.length) select(rows[0]); else { setActiveId(null); setDraft({ title: '', body: '', tags: '' }) }
   }
@@ -71,15 +75,13 @@ export default function Prompts() {
           </div>
           <input className="input" placeholder={ar ? 'بحث' : 'search'} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <div className="grow scroll">
-          {filtered.length === 0 && <div className="empty small">{ar ? 'مفيش برومبتات' : 'no prompts'}</div>}
-          {filtered.map((it) => (
-            <div key={it.id} className={'note-row' + (it.id === activeId ? ' active' : '')} onClick={() => select(it)}>
-              <div className="nm">{it.title || (ar ? 'بدون عنوان' : 'Untitled')}</div>
-              <div className="small muted">{it.uses} {ar ? 'استخدام' : 'uses'}</div>
-            </div>
-          ))}
-        </div>
+        {filtered.length === 0 && <div className="empty small">{ar ? 'مفيش برومبتات' : 'no prompts'}</div>}
+        <VirtualList className="grow scroll" items={filtered} gap={0} render={(it) => (
+          <div className={'note-row' + (it.id === activeId ? ' active' : '')} onClick={() => select(it)}>
+            <div className="nm">{it.title || (ar ? 'بدون عنوان' : 'Untitled')}</div>
+            <div className="small muted">{it.uses} {ar ? 'استخدام' : 'uses'}</div>
+          </div>
+        )} />
       </div>
       <div className="grow" style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
         {!activeId ? (

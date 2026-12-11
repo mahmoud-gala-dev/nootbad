@@ -1,5 +1,6 @@
 import React from 'react'
 import { MinIcon, MaxIcon, RestoreIcon, CloseIcon } from '../icons.jsx'
+import { labelFields, nameIconButtons } from '../a11y.js'
 
 // One window on the desktop: title bar, drag, and the tool inside. The tool
 // itself is passed in, so a lazy-loaded component works here unchanged.
@@ -36,6 +37,23 @@ export default function WindowFrame({ win, app, t, onFocus, onClose, onMin, onMa
     window.addEventListener('pointerup', up)
   }
 
+  // Give the fields inside the tool the labels they show on screen, and a name
+  // to icon-only buttons, once the tool has rendered.
+  const bodyRef = React.useRef(null)
+  React.useEffect(() => {
+    const root = bodyRef.current
+    if (!root) return undefined
+    const run = () => { labelFields(root); nameIconButtons(root, t(app.nameKey)) }
+    run()
+    const timer = setTimeout(run, 400)
+    let observer = null
+    if (typeof MutationObserver !== 'undefined') {
+      observer = new MutationObserver(() => { labelFields(root); nameIconButtons(root, t(app.nameKey)) })
+      observer.observe(root, { childList: true, subtree: true })
+    }
+    return () => { clearTimeout(timer); if (observer) observer.disconnect() }
+  }, [t, app])
+
   const Tool = app.C
   return (
     <div className={'window' + (win.min ? ' minimized' : '') + (win.max ? ' maxed' : '')}
@@ -51,7 +69,7 @@ export default function WindowFrame({ win, app, t, onFocus, onClose, onMin, onMa
           <button className="tb-btn close" title={t('close')} aria-label={t('close')} onClick={() => onClose(win.id)}><CloseIcon size={13} /></button>
         </div>
       </div>
-      <div className="win-body">
+      <div className="win-body" ref={bodyRef}>
         <React.Suspense fallback={fallback || <div className="empty small">…</div>}>
           <Tool />
         </React.Suspense>

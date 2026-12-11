@@ -1,8 +1,8 @@
 import React from 'react'
 import { useApp } from '../ctx.jsx'
 import { CopyIcon, SparkIcon } from '../icons.jsx'
-import { askAI, providerSummary } from '../ai.js'
-import { all, run, idbGet, idbSet, idbDel, nowISO } from '../db.js'
+import { askAI, providerSummary, transcribeAudio } from '../ai.js'
+import { all, one, run, idbGet, idbSet, idbDel, nowISO } from '../db.js'
 import { fmtShort } from '../fmt.js'
 import { buildStream, createRecorder, drawWave, formatTime, formatBytes } from '../recorder.js'
 import { MicIcon, StopIcon, PlayIcon, DownloadIcon, TrashIcon, ClockIcon } from '../icons.jsx'
@@ -21,6 +21,9 @@ export default function AudioRecorder() {
   const recognitionRef = React.useRef(null)
   const canTranscribe = !!(window.SpeechRecognition || window.webkitSpeechRecognition)
   const [preview, setPreview] = React.useState(null)
+  const [trBusy, setTrBusy] = React.useState(false)
+  const [trMsg, setTrMsg] = React.useState('')
+  const [copiedTr, setCopiedTr] = React.useState(false)
   const [library, setLibrary] = React.useState([])
   const canvasRef = React.useRef(null)
   const sessionRef = React.useRef(null)
@@ -64,7 +67,8 @@ export default function AudioRecorder() {
         const name = (lang === 'ar' ? 'تسجيل صوتي ' : 'Audio recording ') + fmtShort(Date.now())
         run('INSERT INTO media (kind, name, note, tags, mime, blob_key, size, duration, transcript, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
           ['audio', name, '', '', blob.type, key, blob.size, duration, transcriptRef.current, nowISO()])
-        setPreview({ url: URL.createObjectURL(blob), name, size: blob.size, duration })
+        const savedRow = one('SELECT * FROM media ORDER BY id DESC LIMIT 1')
+        setPreview({ ...(savedRow || {}), url: URL.createObjectURL(blob), name, size: blob.size, duration, transcript: transcriptRef.current })
         refresh()
         try { capture.stopAll() } catch (e) {}
         sessionRef.current = null
@@ -117,7 +121,8 @@ export default function AudioRecorder() {
   const playSaved = async (item) => {
     const blob = await idbGet('blobs', item.blob_key)
     if (!blob) return
-    setPreview({ url: URL.createObjectURL(blob), name: item.name, size: item.size, duration: item.duration })
+    setTrMsg('')
+    setPreview({ ...item, url: URL.createObjectURL(blob) })
   }
 
   const download = async (item) => {
@@ -146,6 +151,41 @@ export default function AudioRecorder() {
     }
   }
 
+  // The words of a recording, in one place: read, fix, copy, or ask a provider
+  // to turn the audio into text if it was recorded without the live transcript.
+  const copyTranscript = async () => {
+    if (!preview) return
+    const text = String(preview.transcript || preview.summary || '').trim()
+    if (!text) return
+    try { await navigator.clipboard.writeText(text); setCopiedTr(true); setTimeout(() => setCopiedTr(false), 1500) } catch (e) {}
+  }
+
+  const saveTranscript = (text) => {
+    if (!preview || preview.id == null) return
+    setPreview({ ...preview, transcript: text })
+    run('UPDATE media SET transcript = ? WHERE id = ?', [text, preview.id])
+    refresh()
+  }
+
+  const transcribeSaved = async () => {
+    if (!preview || !preview.blob_key) return
+    setTrBusy(true)
+    setTrMsg('')
+    try {
+      const blob = await idbGet('blobs', preview.blob_key)
+      if (!blob) { setTrMsg(lang === 'ar' ? 'الملف الصوتي مش موجود' : 'audio file missing'); return }
+      const out = await transcribeAudio(blob, { lang })
+      if (out.ok) {
+        saveTranscript(out.text)
+        setTrMsg((lang === 'ar' ? 'اتحول بواسطة ' : 'transcribed by ') + out.provider)
+      } else {
+        setTrMsg((lang === 'ar' ? 'التحويل فشل: ' : 'failed: ') + (out.error || '') + (lang === 'ar' ? ' — سجّل تاني و"تحويل الكلام لنص" شغال' : ''))
+      }
+    } finally {
+      setTrBusy(false)
+    }
+  }
+
   const remove = async (item) => {
     if (!confirm(t('confirmDelete'))) return
     await idbDel('blobs', item.blob_key)
@@ -160,7 +200,33 @@ export default function AudioRecorder() {
         <div className="timer mono" style={{ textAlign: 'center' }}>{formatTime(elapsed)}</div>
         <canvas ref={canvasRef} className="wave" style={{ height: 90, width: '100%', maxWidth: 460 }} />
         {preview && !recording && (
-          <audio src={preview.url} controls style={{ width: '100%', maxWidth: 460 }} />
+          <audio src={preview.url} controls style={{ width: '100%', maxWidth: 460 }} data-test="audio-preview" />
+        )}
+        {preview && !recording && (
+          <div className="card" data-test="transcript-panel" style={{ width: '100%', maxWidth: 460, display: 'grid', gap: 6, textAlign: 'start' }}>
+            <div className="row" style={{ gap: 6 }}>
+              <b className="grow small">{lang === 'ar' ? 'الكتابة' : 'Transcript'}</b>
+              <button className="btn sm" data-test="copy-transcript" onClick={copyTranscript} disabled={!String(preview.transcript || '').trim()}>
+                <CopyIcon size={12} /> {copiedTr ? (lang === 'ar' ? 'اتنسخت' : 'copied') : (lang === 'ar' ? 'انسخ الكتابة' : 'copy text')}
+              </button>
+              <button className="btn sm" data-test="download-audio" onClick={() => download(preview)}>
+                <DownloadIcon size={12} /> {lang === 'ar' ? 'استخرج الصوت' : 'get audio'}
+              </button>
+            </div>
+            <textarea className="textarea" data-test="transcript-text" rows={4} dir="auto"
+              placeholder={lang === 'ar' ? 'لسه مفيش كتابة — حوّل الصوت لكتابة أو اكتب هنا' : 'no transcript yet'}
+              value={preview.transcript || ''} onChange={(e) => saveTranscript(e.target.value)} />
+            <div className="row" style={{ gap: 6 }}>
+              <button className="btn sm" data-test="transcribe-btn" onClick={transcribeSaved} disabled={trBusy}>
+                <SparkIcon size={12} /> {trBusy ? (lang === 'ar' ? 'بيحوّل…' : 'working…') : (lang === 'ar' ? 'حوّل الصوت لكتابة' : 'turn audio into text')}
+              </button>
+              {String(preview.transcript || '').trim() && (
+                <button className="btn sm ghost" onClick={() => saveTranscript('')}>{lang === 'ar' ? 'امسح الكتابة' : 'clear text'}</button>
+              )}
+              <span className="grow" />
+              {trMsg && <span className="small muted">{trMsg}</span>}
+            </div>
+          </div>
         )}
         <div className="small muted" style={{ textAlign: 'center', maxWidth: 420, margin: '0 auto' }}>
           {recording ? t('recording') : t('audioHint')}

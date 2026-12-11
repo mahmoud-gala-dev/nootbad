@@ -2,8 +2,9 @@ import React from 'react'
 import { useApp } from '../ctx.jsx'
 import { all, run, nowISO } from '../db.js'
 import { parseTags, filterCards, folderNames, copyAllText, cardTitle, counts } from '../ask.js'
-import { PlusIcon, TrashIcon, CopyIcon, CheckIcon, PinIcon, SearchIcon, DownloadIcon, RefreshIcon, ArrowUpIcon, TagIcon, NotepadIcon } from '../icons.jsx'
+import { PlusIcon, TrashIcon, CopyIcon, CheckIcon, PinIcon, SearchIcon, DownloadIcon, RefreshIcon, ArrowUpIcon, TagIcon, NotepadIcon, SparkIcon } from '../icons.jsx'
 import { initialCount, nextCount, nearBottom, hasMore } from '../incremental.js'
+import AskPanel, { EXAMPLE_BRIEF } from './AskPanel.jsx'
 
 const VIEWS = [
   ['all', 'الكل'],
@@ -25,6 +26,11 @@ export default function Ask() {
   const [lastDeleted, setLastDeleted] = React.useState(null)
   // big card lists grow in chunks instead of drawing every card at once
   const [limit, setLimit] = React.useState(40)
+  // project assistant: a question box with a ready example, so it can be tried
+  // without writing anything first
+  const [assistQ, setAssistQ] = React.useState('')
+  const [assistDemo, setAssistDemo] = React.useState(false)
+  const [assistOn, setAssistOn] = React.useState(false)
   const timers = React.useRef({})
 
   const load = React.useCallback(() => {
@@ -215,9 +221,25 @@ export default function Ask() {
             </div>
           )
         })}
-        <datalist id="ask-folders">
-          {folderList.map((f) => <option key={f} value={f} />)}
-        </datalist>
+      </div>
+
+      <div className="pad" style={{ borderTop: '1px solid var(--border)', display: 'grid', gap: 6 }} data-test="assistant-bar">
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <b className="grow small">{ar ? 'مساعد المشروع' : 'Project assistant'}</b>
+          <button className="chip" data-test="assistant-example" style={{ border: 0, cursor: 'pointer' }}
+            onClick={() => { setAssistQ(ar ? 'إيه أهم حاجة أركز عليها في المشروع ده؟ وإيه المخاطر؟' : 'What matters most in this project, and what are the risks?'); setAssistDemo(true); setAssistOn(true) }}>
+            <SparkIcon size={11} /> {ar ? 'مثال للتجربة' : 'try an example'}
+          </button>
+        </div>
+        <div className="row" style={{ gap: 5, flexWrap: 'wrap' }}>
+          <input className="input grow" data-test="assistant-input" value={assistQ}
+            onChange={(e) => { setAssistQ(e.target.value); setAssistDemo(false) }}
+            placeholder={ar ? 'اسأل عن المشروع… أو دوس «مثال للتجربة»' : 'ask about the project…'} />
+          <button className="btn primary sm" data-test="assistant-ask" disabled={!assistQ.trim()} onClick={() => setAssistOn(true)}>
+            <SparkIcon size={12} /> {ar ? 'اسأل' : 'ask'}
+          </button>
+        </div>
+        {assistOn && assistQ.trim() && <AskPanel question={assistQ} demo={assistDemo} />}
       </div>
     </div>
   )

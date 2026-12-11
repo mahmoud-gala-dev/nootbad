@@ -28,7 +28,14 @@ function candidates(query) {
   return out.sort((a, b) => b.score - a.score).slice(0, 6)
 }
 
-export default function AskPanel({ question }) {
+// A ready-made brief so the assistant can be tried before anything is written.
+export const EXAMPLE_BRIEF = `مشروع: موقع لشركة مقاولات صغيرة (٦ صفحات) — عرض سعر لعميل في طنطا.
+الميزانية اللي العميل قالها: ١٨ ألف جنيه. المدة المطلوبة: ٣ أسابيع.
+المحتوى: نصوص وصور هييجوا من العميل، والأيقونة واللوجو مش موجودين.
+المطلوب: صفحة مشاريع بصور، فورم تواصل، ولوحة تحكم بسيطة لتعديل المشاريع.
+العميل عايز يدفع نص المبلغ في الأول ونص بعد التسليم، وعايز تعديلين مجانيين.`
+
+export default function AskPanel({ question, demo = false }) {
   const { openItem, lang } = useApp()
   const ar = lang === 'ar'
   const [state, setState] = React.useState({ status: 'idle' })
@@ -37,7 +44,7 @@ export default function AskPanel({ question }) {
   const ask = async () => {
     const q = (question || '').trim()
     if (!q) return
-    const items = candidates(q)
+    const items = demo ? [{ kind: 'demo', id: 0, app: 'ask', title: 'مثال جاهز للتجربة', text: EXAMPLE_BRIEF, Icon: NotepadIcon }] : candidates(q)
     if (!prov) { setState({ status: 'noprovider', items }); return }
     if (!items.length) { setState({ status: 'noitems' }); return }
     setState({ status: 'loading', items })
@@ -50,7 +57,7 @@ export default function AskPanel({ question }) {
     else setState({ status: 'error', error: out.error, items })
   }
 
-  React.useEffect(() => { if (question && question.trim()) ask() }, [question])
+  React.useEffect(() => { if (question && question.trim()) ask() }, [question, demo])
 
   if (!question || !question.trim()) return null
 
@@ -72,6 +79,9 @@ export default function AskPanel({ question }) {
         <div className="small" style={{ color: '#ef4444' }}>{ar ? 'الإجابة فشلت: ' : 'failed: '}{state.error}</div>
       )}
       {state.status === 'ok' && <div className="ask-answer">{state.answer}</div>}
+      {demo && state.status !== 'ok' && (
+        <div className="small muted">{ar ? 'ده مثال جاهز — المساعد بيقرأه ويجاوب، من غير ما تكتب حاجة.' : 'This is a ready example the assistant reads for you.'}</div>
+      )}
       {state.items && state.items.length > 0 && (
         <div style={{ display: 'grid', gap: 5, marginTop: 6 }}>
           <span className="small muted">{ar ? 'المصادر من عندك' : 'Your sources'}</span>

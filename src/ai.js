@@ -85,3 +85,44 @@ export async function askAI(prompt, opts = {}) {
     : ''
   return { ok: false, error: detail ? 'كل المزوّدين فشلوا — ' + detail : 'كل المزوّدين فشلوا', code: 'all_failed', attempts }
 }
+
+// Speech to text through an OpenAI-compatible provider. Used for a recording
+// that was made without the live transcript on.
+export async function transcribeAudio(blob, { lang = 'ar', model = 'whisper-1' } = {}) {
+  const rows = chain().filter((r) => {
+    const def = byPid(r.pid) || {}
+    if (def.needsKey && !(r.api_key || '').trim()) return false
+    if (def.needsAccount && !(r.account_id || '').trim()) return false
+    return !!resolvedBase(r)
+  })
+  if (!rows.length) return { ok: false, error: 'مفيش مزوّد مجهّز في AI Console', code: 'no_provider' }
+  const attempts = []
+  for (const r of rows) {
+    const def = byPid(r.pid) || {}
+    const base = resolvedBase(r)
+    let key = ''
+    try { key = (await decryptText((r.api_key || '').trim())).trim() } catch (e) { attempts.push({ pid: r.pid, code: 'locked' }); continue }
+    const form = new FormData()
+    form.append('file', blob, 'recording.webm')
+    form.append('model', (r.model || '').toLowerCase().includes('whisper') ? r.model : model)
+    form.append('language', lang === 'ar' ? 'ar' : 'en')
+    try {
+      const res = await fetch(base + '/audio/transcriptions', {
+        method: 'POST',
+        headers: key ? { Authorization: 'Bearer ' + key } : {},
+        body: form,
+      })
+      const text = await res.text()
+      let json = null
+      try { json = JSON.parse(text) } catch (e) {}
+      if (!res.ok) { attempts.push({ pid: r.pid, name: def.name || r.pid, code: res.status, message: (json && json.error && json.error.message) || '' }); continue }
+      const out = (json && json.text) || ''
+      if (!out.trim()) { attempts.push({ pid: r.pid, name: def.name || r.pid, code: 'empty' }); continue }
+      return { ok: true, text: out.trim(), provider: def.name || r.pid }
+    } catch (e) {
+      attempts.push({ pid: r.pid, name: def.name || r.pid, code: 0, message: String(e.message || e) })
+    }
+  }
+  const last = attempts[attempts.length - 1]
+  return { ok: false, error: last ? [last.name, last.code ? 'HTTP ' + last.code : '', last.message].filter(Boolean).join(' · ') : 'فشل التحويل', code: 'all_failed', attempts }
+}

@@ -182,18 +182,18 @@ export default function ScreenRecorder() {
           <div className="timer mono" style={{ marginBottom: 10 }}>{formatTime(elapsed)}</div>
           <div className="switch">
             <span>{t('mic')}</span>
-            <button className={'toggle' + (mic ? ' on' : '')} aria-label={ar ? 'تسجيل الميكروفون' : 'microphone'} aria-pressed={!!mic} onClick={() => setMic(!mic)} disabled={recording} />
+            <button className={'toggle' + (mic ? ' on' : '')} aria-label={lang === 'ar' ? 'تسجيل الميكروفون' : 'microphone'} aria-pressed={!!mic} onClick={() => setMic(!mic)} disabled={recording} />
           </div>
           <div className="switch">
             <span>{t('systemAudio')}</span>
-            <button className={'toggle' + (sys ? ' on' : '')} aria-label={ar ? 'صوت النظام' : 'system audio'} aria-pressed={!!sys} onClick={() => setSys(!sys)} disabled={recording} />
+            <button className={'toggle' + (sys ? ' on' : '')} aria-label={lang === 'ar' ? 'صوت النظام' : 'system audio'} aria-pressed={!!sys} onClick={() => setSys(!sys)} disabled={recording} />
           </div>
           <div className="switch">
             <span>
               {lang === 'ar' ? 'تحويل الكلام لنص' : 'Live transcript'}
               {!canTranscribe && <span className="small muted"> ({lang === 'ar' ? 'غير مدعوم هنا' : 'unsupported'})</span>}
             </span>
-            <button className={'toggle' + (transcribe ? ' on' : '')} aria-label={ar ? 'تفريغ صوتي' : 'transcribe'} aria-pressed={!!transcribe} onClick={() => setTranscribe(!transcribe)} disabled={recording || !canTranscribe} />
+            <button className={'toggle' + (transcribe ? ' on' : '')} aria-label={lang === 'ar' ? 'تفريغ صوتي' : 'transcribe'} aria-pressed={!!transcribe} onClick={() => setTranscribe(!transcribe)} disabled={recording || !canTranscribe} />
           </div>
           {transcribe && canTranscribe && (
             <div className="small muted" style={{ marginBottom: 8, maxHeight: 64, overflow: 'auto', lineHeight: 1.6 }}>

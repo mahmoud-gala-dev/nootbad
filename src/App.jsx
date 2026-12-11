@@ -233,6 +233,16 @@ export default function App() {
     }))
   }, [])
 
+  // Deep link: a manifest shortcut or a shared link can name a tool, e.g.
+  // ./?app=notepad opens the notepad straight away.
+  React.useEffect(() => {
+    try {
+      const params = new URLSearchParams(location.search)
+      const wanted = params.get('app') || (String(location.hash || '').startsWith('#app=') ? location.hash.slice(5) : '')
+      if (wanted && appById(wanted)) setTimeout(() => openApp(wanted), 350)
+    } catch (e) {}
+  }, [openApp])
+
   const openItem = React.useCallback((appId, item) => {
     setPending({ appId, item, ts: Date.now() })
     openApp(appId)

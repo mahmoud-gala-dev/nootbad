@@ -8,6 +8,48 @@ import { formatBytes } from '../recorder.js'
 import { fmtShort } from '../fmt.js'
 import SyncPanel from './SyncPanel.jsx'
 
+// Installing the app is what makes it open like a program and work offline;
+// the browser only offers the prompt once, so the card explains the fallback.
+function InstallCard({ lang }) {
+  const ar = lang === 'ar'
+  const [can, setCan] = React.useState(false)
+  const [installed, setInstalled] = React.useState(false)
+  React.useEffect(() => {
+    setCan(!!window.__nootPrompt)
+    const onPrompt = () => setCan(true)
+    const onInstalled = () => { setInstalled(true); setCan(false) }
+    window.addEventListener('beforeinstallprompt', onPrompt)
+    window.addEventListener('appinstalled', onInstalled)
+    const standalone = typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches
+    setInstalled(standalone)
+    return () => { window.removeEventListener('beforeinstallprompt', onPrompt); window.removeEventListener('appinstalled', onInstalled) }
+  }, [])
+  const install = async () => {
+    const prompt = window.__nootPrompt
+    if (!prompt) return
+    try { prompt.prompt(); await prompt.userChoice; window.__nootPrompt = null; setCan(false) } catch (e) {}
+  }
+  return (
+    <div>
+      <h3>{ar ? 'تثبيت التطبيق' : 'Install the app'}</h3>
+      {installed ? (
+        <span className="chip" data-test="pwa-installed">{ar ? 'التطبيق مثبّت وبيفتح أوفلاين' : 'Installed, opens offline'}</span>
+      ) : (
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <button className="btn primary" data-test="pwa-install" onClick={install} disabled={!can}>
+            {ar ? 'ثبّت نوتباد على الجهاز' : 'Install Nootbad'}
+          </button>
+          <span className="small muted">
+            {can
+              ? (ar ? 'هيتثبت كبرنامج ويشتغل من غير إنترنت.' : 'Installs as an app and works offline.')
+              : (ar ? 'من قائمة المتصفح: تثبيت / إضافة إلى الشاشة الرئيسية.' : 'Use the browser menu: Install app / Add to home screen.')}
+          </span>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function Settings() {
   const { t, theme, setTheme, lang, setLang } = useApp()
   const [stats, setStats] = React.useState({ notes: 0, media: 0, links: 0, mediaBytes: 0 })
@@ -168,6 +210,8 @@ export default function Settings() {
           <div className="stat"><b className="mono" dir="ltr">{formatBytes(stats.mediaBytes)}</b><span>{t('savedItems')}</span></div>
         </div>
       </div>
+
+      <InstallCard lang={lang} />
 
       <SyncPanel lang={lang} />
 

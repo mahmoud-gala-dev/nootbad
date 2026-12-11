@@ -13,7 +13,7 @@ import { maybeAutoBackup as maybeAutoGistBackup } from './autobackup.js'
 import {
   NotepadIcon, ScreenIcon, MicIcon, ImageIcon, LinkIcon, SettingsIcon, SearchIcon,
   CloseIcon, MinIcon, MaxIcon, RestoreIcon, SunIcon, MoonIcon, GridIcon, LockGlyph, SparkIcon,
-  ClockIcon, WrenchIcon, DiffIcon, CalcIcon, PenIcon,
+  ClockIcon, WrenchIcon, DiffIcon, CalcIcon, PenIcon, TagIcon,
 } from './icons.jsx'
 import SnapAnnotate from './apps/SnapAnnotate.jsx'
 import DevBox from './apps/DevBox.jsx'
@@ -32,26 +32,30 @@ import Snippets from './apps/Snippets.jsx'
 import Dhikr from './apps/Dhikr.jsx'
 import Sessions from './apps/Sessions.jsx'
 import Brief from './apps/Brief.jsx'
+import BugReport from './apps/BugReport.jsx'
 
 export const APPS = [
-  { id: 'search', nameKey: 'searchAll', Icon: SearchIcon, grad: 'g-search', w: 820, h: 600, C: Search },
-  { id: 'notepad', nameKey: 'notepad', Icon: NotepadIcon, grad: 'g-notepad', w: 980, h: 640, C: Notepad },
-  { id: 'screen', nameKey: 'screen', Icon: ScreenIcon, grad: 'g-screen', w: 980, h: 640, C: ScreenRecorder },
-  { id: 'audio', nameKey: 'audio', Icon: MicIcon, grad: 'g-audio', w: 880, h: 590, C: AudioRecorder },
-  { id: 'images', nameKey: 'images', Icon: ImageIcon, grad: 'g-image', w: 940, h: 640, C: ImageSaver },
-  { id: 'links', nameKey: 'links', Icon: LinkIcon, grad: 'g-link', w: 980, h: 640, C: LinkSaver },
-  { id: 'ai', nameKey: 'aiConsole', Icon: SparkIcon, grad: 'g-ai', w: 1000, h: 680, C: AIConsole },
-  { id: 'annotate', nameKey: 'annotate', Icon: PenIcon, grad: 'g-annotate', w: 980, h: 700, C: SnapAnnotate },
-  { id: 'diff', nameKey: 'diffTool', Icon: DiffIcon, grad: 'g-diff', w: 1000, h: 700, C: DiffTool },
-  { id: 'devbox', nameKey: 'devbox', Icon: WrenchIcon, grad: 'g-dev', w: 960, h: 660, C: DevBox },
-  { id: 'hours', nameKey: 'hours', Icon: CalcIcon, grad: 'g-hours', w: 780, h: 620, C: Hours },
-  { id: 'brief', nameKey: 'brief', Icon: GridIcon, grad: 'g-brief', w: 780, h: 620, C: Brief },
-  { id: 'prompts', nameKey: 'prompts', Icon: SparkIcon, grad: 'g-prompt', w: 940, h: 620, C: Prompts },
-  { id: 'snippets', nameKey: 'snippets', Icon: NotepadIcon, grad: 'g-code', w: 940, h: 620, C: Snippets },
-  { id: 'sessions', nameKey: 'sessions', Icon: ClockIcon, grad: 'g-session', w: 940, h: 620, C: Sessions },
-  { id: 'dhikr', nameKey: 'dhikr', Icon: MicIcon, grad: 'g-dhikr', w: 820, h: 580, C: Dhikr },
-  { id: 'settings', nameKey: 'settings', Icon: SettingsIcon, grad: 'g-settings', w: 760, h: 580, C: Settings },
+  { id: 'search', cat: 'tools', nameKey: 'searchAll', Icon: SearchIcon, grad: 'g-search', w: 820, h: 600, C: Search },
+  { id: 'notepad', cat: 'daily', nameKey: 'notepad', Icon: NotepadIcon, grad: 'g-notepad', w: 980, h: 640, C: Notepad },
+  { id: 'screen', cat: 'media', nameKey: 'screen', Icon: ScreenIcon, grad: 'g-screen', w: 980, h: 640, C: ScreenRecorder },
+  { id: 'audio', cat: 'media', nameKey: 'audio', Icon: MicIcon, grad: 'g-audio', w: 880, h: 590, C: AudioRecorder },
+  { id: 'images', cat: 'media', nameKey: 'images', Icon: ImageIcon, grad: 'g-image', w: 940, h: 640, C: ImageSaver },
+  { id: 'links', cat: 'media', nameKey: 'links', Icon: LinkIcon, grad: 'g-link', w: 980, h: 640, C: LinkSaver },
+  { id: 'ai', cat: 'tools', nameKey: 'aiConsole', Icon: SparkIcon, grad: 'g-ai', w: 1000, h: 680, C: AIConsole },
+  { id: 'annotate', cat: 'media', nameKey: 'annotate', Icon: PenIcon, grad: 'g-annotate', w: 980, h: 700, C: SnapAnnotate },
+  { id: 'diff', cat: 'dev', nameKey: 'diffTool', Icon: DiffIcon, grad: 'g-diff', w: 1000, h: 700, C: DiffTool },
+  { id: 'devbox', cat: 'dev', nameKey: 'devbox', Icon: WrenchIcon, grad: 'g-dev', w: 960, h: 660, C: DevBox },
+  { id: 'hours', cat: 'daily', nameKey: 'hours', Icon: CalcIcon, grad: 'g-hours', w: 780, h: 620, C: Hours },
+  { id: 'brief', cat: 'daily', nameKey: 'brief', Icon: GridIcon, grad: 'g-brief', w: 780, h: 620, C: Brief },
+  { id: 'prompts', cat: 'dev', nameKey: 'prompts', Icon: SparkIcon, grad: 'g-prompt', w: 940, h: 620, C: Prompts },
+  { id: 'snippets', cat: 'dev', nameKey: 'snippets', Icon: NotepadIcon, grad: 'g-code', w: 940, h: 620, C: Snippets },
+  { id: 'bugreport', cat: 'dev', nameKey: 'bugReport', Icon: TagIcon, grad: 'g-bug', w: 900, h: 680, C: BugReport },
+  { id: 'sessions', cat: 'daily', nameKey: 'sessions', Icon: ClockIcon, grad: 'g-session', w: 940, h: 620, C: Sessions },
+  { id: 'dhikr', cat: 'daily', nameKey: 'dhikr', Icon: MicIcon, grad: 'g-dhikr', w: 820, h: 580, C: Dhikr },
+  { id: 'settings', cat: 'tools', nameKey: 'settings', Icon: SettingsIcon, grad: 'g-settings', w: 760, h: 580, C: Settings },
 ]
+
+const CATS = [['daily', 'grpDaily'], ['media', 'grpMedia'], ['dev', 'grpDev'], ['tools', 'grpTools']]
 
 const appById = (id) => APPS.find((a) => a.id === id)
 const geomKey = (id) => 'nootbad.geom.' + id
@@ -339,14 +343,23 @@ export default function App() {
           ])
         }}>
         <div className="icons-wrap">
-          {APPS.map((a) => (
-            <button key={a.id} className={'icon-tile' + (selected === a.id ? ' selected' : '')}
-              onDoubleClick={() => openApp(a.id)}
-              onClick={(e) => { e.stopPropagation(); setSelected(a.id) }}>
-              <span className={'icon-glyph ' + a.grad}><a.Icon size={27} /></span>
-              <span className="icon-label">{t(a.nameKey)}</span>
-            </button>
-          ))}
+          {CATS.map(([cat, key]) => {
+            const list = APPS.filter((a) => a.cat === cat)
+            if (!list.length) return null
+            return (
+              <React.Fragment key={cat}>
+                <div className="desk-group">{t(key)}</div>
+                {list.map((a) => (
+                  <button key={a.id} className={'icon-tile' + (selected === a.id ? ' selected' : '')}
+                    onDoubleClick={() => openApp(a.id)}
+                    onClick={(e) => { e.stopPropagation(); setSelected(a.id) }}>
+                    <span className={'icon-glyph ' + a.grad}><a.Icon size={27} /></span>
+                    <span className="icon-label">{t(a.nameKey)}</span>
+                  </button>
+                ))}
+              </React.Fragment>
+            )
+          })}
         </div>
 
         <div className="widget">

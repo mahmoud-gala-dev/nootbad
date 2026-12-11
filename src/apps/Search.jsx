@@ -1,13 +1,13 @@
 import React from 'react'
 import { useApp } from '../ctx.jsx'
 import { all } from '../db.js'
-import { SearchIcon, NotepadIcon, ImageIcon, LinkIcon, FilmIcon, MicIcon, SparkIcon } from '../icons.jsx'
+import { SearchIcon, NotepadIcon, ImageIcon, LinkIcon, FilmIcon, MicIcon, SparkIcon, CalcIcon } from '../icons.jsx'
 import { formatBytes, formatTime } from '../recorder.js'
 import { fmtShort } from '../fmt.js'
 import { matches } from '../text.js'
 import AskPanel from './AskPanel.jsx'
 
-const KINDS = ['note', 'audio', 'screen', 'image', 'link']
+const KINDS = ['note', 'audio', 'screen', 'image', 'link', 'prompt', 'snippet', 'hours']
 
 export default function Search() {
   const { t, openItem, lang } = useApp()
@@ -77,6 +77,42 @@ export default function Search() {
         }
       }
     }
+    if (scope === 'all' || scope === 'prompts') {
+      for (const p of all('SELECT * FROM prompts ORDER BY id DESC')) {
+        if (hit(p.title) || hit(p.body) || hit(p.tags)) {
+          out.push({
+            kind: 'prompt', id: p.id, app: 'prompts', Icon: SparkIcon,
+            title: p.title || t('untitled'),
+            sub: (p.body || '').replace(/\s+/g, ' ').slice(0, 110),
+            meta: (p.uses || 0) + (lang === 'ar' ? ' استخدام' : ' uses'),
+          })
+        }
+      }
+    }
+    if (scope === 'all' || scope === 'snippets') {
+      for (const s of all('SELECT * FROM snippets ORDER BY id DESC')) {
+        if (hit(s.title) || hit(s.code) || hit(s.note) || hit(s.lang)) {
+          out.push({
+            kind: 'snippet', id: s.id, app: 'snippets', Icon: NotepadIcon,
+            title: s.title || t('untitled'),
+            sub: (s.code || s.note || '').replace(/\s+/g, ' ').slice(0, 110),
+            meta: s.lang || '',
+          })
+        }
+      }
+    }
+    if (scope === 'all' || scope === 'hours') {
+      for (const h of all('SELECT * FROM work_hours ORDER BY day DESC, id DESC')) {
+        if (hit(h.task) || hit(h.day) || hit(h.start) || hit(h.finish)) {
+          out.push({
+            kind: 'hours', id: h.id, app: 'hours', Icon: CalcIcon,
+            title: h.task || (lang === 'ar' ? 'مهمة' : 'task'),
+            sub: h.day + ' · ' + h.start + '–' + h.finish,
+            meta: fmtShort(h.created_at),
+          })
+        }
+      }
+    }
     return out
   }, [q, scope, t, lang])
 
@@ -107,7 +143,7 @@ export default function Search() {
     else if (e.key === 'Escape') { if (q) { e.stopPropagation(); setQ('') } }
   }
 
-  const kindLabel = { note: t('notepad'), image: t('images'), audio: t('audio'), screen: t('screen'), link: t('links') }
+  const kindLabel = { note: t('notepad'), image: t('images'), audio: t('audio'), screen: t('screen'), link: t('links'), prompt: t('prompts'), snippet: t('snippets'), hours: t('hours') }
   let idx = -1
 
   return (
@@ -120,7 +156,7 @@ export default function Search() {
             value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} />
         </div>
         <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center' }}>
-          {[['all', t('all')], ['notes', t('notepad')], ['media', lang === 'ar' ? 'التسجيلات' : 'Recordings'], ['images', t('images')], ['links', t('linksShort')]].map(([k, label]) => (
+          {[['all', t('all')], ['notes', t('notepad')], ['media', lang === 'ar' ? 'التسجيلات' : 'Recordings'], ['images', t('images')], ['links', t('linksShort')], ['prompts', t('prompts')], ['snippets', t('snippets')], ['hours', t('hours')]].map(([k, label]) => (
             <button key={k} className={'chip' + (scope === k ? '' : ' tag')} style={{ border: 0, cursor: 'pointer', opacity: scope === k ? 1 : .65 }}
               onClick={() => setScope(k)}>{label}</button>
           ))}

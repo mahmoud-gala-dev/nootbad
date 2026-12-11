@@ -1,6 +1,6 @@
 import React from 'react'
 import { useApp } from '../ctx.jsx'
-import { diffLines, diffSummary, buildDiffAiPrompt } from '../devtools.js'
+import { diffLines, diffSummary, buildDiffAiPrompt, inlineDiff, diffToText } from '../devtools.js'
 import { askAI, providerSummary } from '../ai.js'
 import { SparkIcon, CopyIcon, CheckIcon, TrashIcon } from '../icons.jsx'
 
@@ -15,12 +15,23 @@ export default function DiffTool() {
   const [question, setQuestion] = React.useState('')
   const [full, setFull] = React.useState(false)
   const [ai, setAi] = React.useState({ status: 'idle' })
+  const [ignoreWs, setIgnoreWs] = React.useState(false)
   const prov = providerSummary()
 
   const compare = () => {
-    const r = diffLines(a, b)
+    const r = diffLines(a, b, { ignoreWhitespace: ignoreWs })
     setRes(r)
     setAi({ status: 'idle' })
+  }
+
+  // Drop a text file on either side instead of pasting it.
+  const dropFile = (e, setter) => {
+    e.preventDefault()
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]
+    if (!f) return
+    const r = new FileReader()
+    r.onload = () => { setter(String(r.result || '')); setRes(null) }
+    r.readAsText(f)
   }
 
   const summary = res && res.ok ? diffSummary(res) : ''
@@ -51,6 +62,9 @@ export default function DiffTool() {
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         <button className="btn primary sm" onClick={compare}>{ar ? 'قارن' : 'Compare'}</button>
         <button className="btn sm" onClick={() => { setA(b); setB(a); setRes(null) }}>{ar ? 'بدّل النصين' : 'swap'}</button>
+        <button className={'btn sm' + (ignoreWs ? ' primary' : '')} onClick={() => { setIgnoreWs(!ignoreWs); setRes(null) }}>
+          {ar ? 'تجاهل المسافات' : 'ignore spaces'}
+        </button>
         <button className="btn sm ghost" onClick={() => { setA(''); setB(''); setRes(null); setAi({ status: 'idle' }) }}><TrashIcon size={12} /> {ar ? 'مسح' : 'clear'}</button>
         {res && res.ok && (
           <span className="small muted">
@@ -64,24 +78,37 @@ export default function DiffTool() {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <div className="field" style={{ margin: 0 }}>
           <label>{ar ? 'النسخة القديمة' : 'Old'}</label>
-          <textarea className="textarea mono" dir="ltr" rows={10} value={a} onChange={(e) => setA(e.target.value)} style={mono} />
+          <textarea className="textarea mono" dir="ltr" rows={10} value={a} onChange={(e) => setA(e.target.value)} style={mono}
+            onDrop={(e) => dropFile(e, setA)} onDragOver={(e) => e.preventDefault()} />
         </div>
         <div className="field" style={{ margin: 0 }}>
           <label>{ar ? 'النسخة الجديدة' : 'New'}</label>
-          <textarea className="textarea mono" dir="ltr" rows={10} value={b} onChange={(e) => setB(e.target.value)} style={mono} />
+          <textarea className="textarea mono" dir="ltr" rows={10} value={b} onChange={(e) => setB(e.target.value)} style={mono}
+            onDrop={(e) => dropFile(e, setB)} onDragOver={(e) => e.preventDefault()} />
         </div>
       </div>
 
       {res && res.ok && res.rows.length > 0 && (
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
           <div className="scroll" style={{ maxHeight: 300, ...mono }} dir="ltr">
-            {res.rows.map((r, i) => (
-              <div key={i} style={{ display: 'grid', gridTemplateColumns: '42px 42px 1fr', ...rowStyle(r.type), padding: '2px 8px', whiteSpace: 'pre-wrap' }}>
-                <span style={{ opacity: .45 }}>{r.na || ''}</span>
-                <span style={{ opacity: .45 }}>{r.nb || ''}</span>
-                <span>{r.type === 'add' ? '+ ' : r.type === 'del' ? '- ' : '  '}{r.type === 'add' ? r.b : r.a}</span>
-              </div>
-            ))}
+            {res.rows.map((r, i) => {
+              // An added line that replaces a deleted one gets word-level marks.
+              const pair = r.type === 'add' && res.rows[i - 1] && res.rows[i - 1].type === 'del' ? res.rows[i - 1].a : null
+              return (
+                <div key={i} style={{ display: 'grid', gridTemplateColumns: '42px 42px 1fr', ...rowStyle(r.type), padding: '2px 8px', whiteSpace: 'pre-wrap' }}>
+                  <span style={{ opacity: .45 }}>{r.na || ''}</span>
+                  <span style={{ opacity: .45 }}>{r.nb || ''}</span>
+                  <span>
+                    {r.type === 'add' ? '+ ' : r.type === 'del' ? '- ' : '  '}
+                    {pair !== null && r.type === 'add'
+                      ? inlineDiff(pair, r.b).map((seg, k) => (
+                        <span key={k} style={seg.t === 'add' ? { background: 'rgba(52,211,153,.35)', borderRadius: 3 } : { opacity: .55 }}>{seg.s}</span>
+                      ))
+                      : (r.type === 'add' ? r.b : r.a)}
+                  </span>
+                </div>
+              )
+            })}
           </div>
         </div>
       )}
@@ -115,6 +142,7 @@ export default function DiffTool() {
           <button className="btn primary sm" onClick={ask} disabled={!res || !res.ok || ai.status === 'loading' || !prov}>
             <SparkIcon size={13} /> {ai.status === 'loading' ? (ar ? 'بيسأل…' : 'asking…') : (ar ? 'اسأل الذكاء' : 'Ask AI')}
           </button>
+          <button className="btn sm" onClick={() => copy(diffToText(res))} disabled={!res || !res.ok}>{copied ? <CheckIcon size={12} /> : <CopyIcon size={12} />} {ar ? 'انسخ الفرق' : 'copy diff'}</button>
           <button className="btn sm" onClick={() => copy(sent)} disabled={!sent}>{copied ? <CheckIcon size={12} /> : <CopyIcon size={12} />} {ar ? 'انسخ اللي هيتبعت' : 'copy payload'}</button>
           {!prov && <button className="btn sm" onClick={() => openItem('ai', null)}>{ar ? 'افتح مفاتيح الذكاء' : 'open AI Console'}</button>}
           <span className="small muted">{sent.length} {ar ? 'حرف' : 'chars'}</span>

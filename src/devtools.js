@@ -97,9 +97,10 @@ export function jsonToCsv(text) {
 }
 
 // Classic LCS diff over lines, emitted as runs so the UI can render both sides.
-export function diffLines(aText, bText) {
-  const a = String(aText || '').split('\n')
-  const b = String(bText || '').split('\n')
+export function diffLines(aText, bText, { ignoreWhitespace = false } = {}) {
+  const tidy = (s) => (ignoreWhitespace ? s.replace(/[ \t]+/g, ' ').replace(/[ \t]+$/, '') : s)
+  const a = String(aText || '').split('\n').map(tidy)
+  const b = String(bText || '').split('\n').map(tidy)
   const n = a.length, m = b.length
   if (n * m > 4_000_000) return { ok: false, error: 'النصين كبار أوي للمقارنة السريعة' }
   const dp = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1))
@@ -186,4 +187,53 @@ export function fmtMinutes(mins) {
   if (!h) return r + ' دقيقة'
   if (!r) return h + ' ساعة'
   return h + ' ساعة و' + r + ' دقيقة'
+}
+
+// Word-level diff of two changed lines, so the UI can show what actually moved.
+export function inlineDiff(aText, bText) {
+  const tok = (s) => String(s || '').match(/\s+|[^\s]+/g) || []
+  const a = tok(aText), b = tok(bText)
+  const n = a.length, m = b.length
+  if (n * m > 250_000) return [{ t: 'del', s: String(aText || '') }, { t: 'add', s: String(bText || '') }]
+  const dp = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1))
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1])
+    }
+  }
+  const out = []
+  const push = (t, s) => {
+    const last = out[out.length - 1]
+    if (last && last.t === t) last.s += s
+    else out.push({ t, s })
+  }
+  let i = 0, j = 0
+  while (i < n && j < m) {
+    if (a[i] === b[j]) { push('same', a[i]); i++; j++ }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) { push('del', a[i]); i++ }
+    else { push('add', b[j]); j++ }
+  }
+  while (i < n) { push('del', a[i]); i++ }
+  while (j < m) { push('add', b[j]); j++ }
+  return out
+}
+
+// Plain unified-style text, for pasting into a chat or an issue.
+export function diffToText(diff) {
+  if (!diff || !diff.ok) return ''
+  return diff.rows.map((r) => (r.type === 'add' ? '+ ' + r.b : r.type === 'del' ? '- ' + r.a : '  ' + r.a)).join('\n')
+}
+
+// Work-hours rows as CSV, so the sheet opens in Excel or Numbers.
+export function hoursCsv(rows) {
+  const head = ['day', 'start', 'finish', 'break_minutes', 'minutes', 'hours', 'task']
+  const cell = (v) => {
+    const s = String(v == null ? '' : v)
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s
+  }
+  const lines = [head.join(',')]
+  for (const r of rows || []) {
+    lines.push([r.day, r.start, r.finish, r.brk, r.minutes, Math.round(((r.minutes || 0) / 60) * 100) / 100, r.task].map(cell).join(','))
+  }
+  return lines.join('\n')
 }

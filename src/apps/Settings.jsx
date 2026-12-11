@@ -1,7 +1,7 @@
 import React from 'react'
 import { useApp } from '../ctx.jsx'
-import { run, exportDatabase, importDatabase, exportAll, importAll, storageStats, idbKeys, idbDel, persistNow } from '../db.js'
-import { makeSnapshot, listSnapshots, restoreSnapshot, downloadSnapshot, lastBackup, canUseFolder, pickBackupFolder, backupFolderName, forgetBackupFolder } from '../backup.js'
+import { run, storageStats, idbKeys, idbDel, persistNow, dbVersion } from '../db.js'
+import { makeSnapshot, listSnapshots, restoreSnapshot, downloadSnapshot, lastBackup, canUseFolder, pickBackupFolder, backupFolderName, forgetBackupFolder, exportBackup, importBackupBuffer } from '../backup.js'
 import { hasPassword, setPassword, clearPassword } from '../lock.js'
 import { SunIcon, MoonIcon, DownloadIcon, UploadIcon, TrashIcon, SettingsIcon, CheckIcon, BackupIcon, LockGlyph } from '../icons.jsx'
 import { formatBytes } from '../recorder.js'
@@ -64,23 +64,27 @@ export default function Settings() {
     }
   }
 
+  // One file: the database and every stored image, zipped together.
   const exportDb = async () => {
-    await persistNow()
-    const bytes = exportDatabase()
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/x-sqlite3' }))
-    a.download = 'nootbad-' + new Date().toISOString().slice(0, 10) + '.sqlite'
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000)
-    flash(lang === 'ar' ? 'تم تصدير قاعدة البيانات' : 'Database exported')
+    flash(lang === 'ar' ? 'بنجهز النسخة…' : 'packing the backup…')
+    try {
+      const built = await exportBackup()
+      flash((lang === 'ar' ? 'نزلت النسخة · ' : 'downloaded · ') + formatBytes(built.size) + ' · ' + built.blobCount + (lang === 'ar' ? ' ملف' : ' files'))
+    } catch (e) {
+      flash((lang === 'ar' ? 'فشل التصدير: ' : 'export failed: ') + (e.message || ''))
+    }
   }
 
   const importDb = async (file) => {
     if (!file) return
-    const buf = await file.arrayBuffer()
-    await importDatabase(buf)
-    flash(lang === 'ar' ? 'تم الاستيراد، جاري إعادة التحميل…' : 'Imported, reloading…')
-    setTimeout(() => window.location.reload(), 900)
+    try {
+      flash(lang === 'ar' ? 'بينستورد…' : 'importing…')
+      const res = await importBackupBuffer(new Uint8Array(await file.arrayBuffer()))
+      flash((lang === 'ar' ? 'تم الاستيراد · ' : 'imported · ') + res.restored + (lang === 'ar' ? ' ملف' : ' files'))
+      setTimeout(() => window.location.reload(), 900)
+    } catch (e) {
+      flash((lang === 'ar' ? 'الملف مش مناسب: ' : 'bad file: ') + (e.message || ''))
+    }
   }
 
   const snapshotNow = async () => {
@@ -173,13 +177,16 @@ export default function Settings() {
           <button className="btn primary" onClick={snapshotNow}><BackupIcon size={15} /> {lang === 'ar' ? 'نسخة الآن' : 'Back up now'}</button>
           <button className="btn" onClick={exportDb}><DownloadIcon size={15} /> {t('exportDb')}</button>
           <button className="btn" onClick={() => fileRef.current && fileRef.current.click()}><UploadIcon size={15} /> {t('importDb')}</button>
-          <input ref={fileRef} type="file" accept=".sqlite,.db,.sqlite3,application/x-sqlite3" hidden onChange={(e) => importDb(e.target.files[0])} />
+          <input ref={fileRef} type="file" accept=".zip,.sqlite,.db,.sqlite3,application/zip,application/x-sqlite3" hidden onChange={(e) => importDb(e.target.files[0])} />
           <button className="btn" onClick={exportFull}><DownloadIcon size={15} /> {lang === 'ar' ? 'تصدير كل البيانات (ملف واحد)' : 'Export everything (one file)'}</button>
           <button className="btn" onClick={() => fullRef.current && fullRef.current.click()}><UploadIcon size={15} /> {lang === 'ar' ? 'استيراد الملف الكامل' : 'Import full file'}</button>
           <input ref={fullRef} type="file" accept=".json,application/json" hidden onChange={(e) => importFull(e.target.files[0])} />
           {msg && <span className="ok-msg"><CheckIcon size={13} /> {msg}</span>}
         </div>
         <div className="small muted" style={{ marginBottom: 8 }}>
+          {lang === 'ar' ? 'النسخة بقت ملف مضغوط واحد فيه قاعدة البيانات وكل الصور والخلفية.' : 'A backup is now one zip with the database and every image and wallpaper inside.'}
+          {' '}<span className="mono" dir="ltr">schema v{dbVersion().version}</span>
+          <br />
           {lang === 'ar' ? 'نسخة تلقائية مرة كل يوم، وآخر 7 نسخ محفوظة جوه المتصفح.' : 'One automatic snapshot a day, the last 7 kept in the browser.'}
           {last && <> · {lang === 'ar' ? 'آخر نسخة: ' : 'Last: '}<span dir="ltr">{fmtShort(last)}</span></>}
         </div>
@@ -196,7 +203,7 @@ export default function Settings() {
             <div className="backup-row" key={s.key}>
               <span className="grow">
                 <b className="mono" dir="ltr">{fmtShort(s.ts)}</b>
-                <span className="small muted"> · {formatBytes(s.size)} · {s.reason === 'auto' ? (lang === 'ar' ? 'تلقائية' : 'auto') : (lang === 'ar' ? 'يدوية' : 'manual')}</span>
+                <span className="small muted"> · {formatBytes(s.size)} · {(s.blobCount || 0) + (lang === 'ar' ? ' ملف' : ' files')} · {s.reason === 'auto' ? (lang === 'ar' ? 'تلقائية' : 'auto') : (lang === 'ar' ? 'يدوية' : 'manual')}</span>
               </span>
               <button className="btn sm" onClick={() => restore(s.key)}>{lang === 'ar' ? 'استرجاع' : 'Restore'}</button>
               <button className="iconbtn" title={t('download')} onClick={() => downloadSnapshot(s.key)}><DownloadIcon size={13} /></button>

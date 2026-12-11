@@ -1,13 +1,13 @@
 import React from 'react'
 import { useApp } from '../ctx.jsx'
-import { all } from '../db.js'
-import { SearchIcon, NotepadIcon, ImageIcon, LinkIcon, FilmIcon, MicIcon, SparkIcon, CalcIcon } from '../icons.jsx'
+import { all, one } from '../db.js'
+import { SearchIcon, NotepadIcon, ImageIcon, LinkIcon, FilmIcon, MicIcon, SparkIcon, CalcIcon, ClockIcon } from '../icons.jsx'
 import { formatBytes, formatTime } from '../recorder.js'
 import { fmtShort } from '../fmt.js'
 import { matches } from '../text.js'
 import AskPanel from './AskPanel.jsx'
 
-const KINDS = ['note', 'audio', 'screen', 'image', 'link', 'prompt', 'snippet', 'hours']
+const KINDS = ['note', 'audio', 'screen', 'image', 'link', 'prompt', 'snippet', 'hours', 'session']
 
 export default function Search() {
   const { t, openItem, lang } = useApp()
@@ -113,6 +113,27 @@ export default function Search() {
         }
       }
     }
+    if (scope === 'all' || scope === 'sessions') {
+      // A session is found by its own name or by anything filed inside it.
+      for (const s of all('SELECT * FROM sessions ORDER BY id DESC')) {
+        const items = all('SELECT * FROM session_items WHERE session_id = ?', [s.id])
+        const titles = []
+        for (const it of items) {
+          const row = it.kind === 'note' ? one('SELECT title, body FROM notes WHERE id = ?', [it.item_id])
+            : it.kind === 'link' ? one('SELECT title, url FROM links WHERE id = ?', [it.item_id])
+              : one('SELECT name, note FROM media WHERE id = ?', [it.item_id])
+          if (row) titles.push(row.title || row.url || row.name || row.note || row.body || '')
+        }
+        if (hit(s.title) || titles.some((x) => hit(x))) {
+          out.push({
+            kind: 'session', id: s.id, app: 'sessions', Icon: ClockIcon,
+            title: s.title || (lang === 'ar' ? 'جلسة بدون اسم' : 'Untitled session'),
+            sub: titles.filter(Boolean).slice(0, 3).join(' · ') || (lang === 'ar' ? 'جلسة فاضية' : 'empty session'),
+            meta: items.length + (lang === 'ar' ? ' عنصر' : ' items'),
+          })
+        }
+      }
+    }
     return out
   }, [q, scope, t, lang])
 
@@ -143,7 +164,7 @@ export default function Search() {
     else if (e.key === 'Escape') { if (q) { e.stopPropagation(); setQ('') } }
   }
 
-  const kindLabel = { note: t('notepad'), image: t('images'), audio: t('audio'), screen: t('screen'), link: t('links'), prompt: t('prompts'), snippet: t('snippets'), hours: t('hours') }
+  const kindLabel = { note: t('notepad'), image: t('images'), audio: t('audio'), screen: t('screen'), link: t('links'), prompt: t('prompts'), snippet: t('snippets'), hours: t('hours'), session: t('sessions') }
   let idx = -1
 
   return (
@@ -156,7 +177,7 @@ export default function Search() {
             value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} />
         </div>
         <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center' }}>
-          {[['all', t('all')], ['notes', t('notepad')], ['media', lang === 'ar' ? 'التسجيلات' : 'Recordings'], ['images', t('images')], ['links', t('linksShort')], ['prompts', t('prompts')], ['snippets', t('snippets')], ['hours', t('hours')]].map(([k, label]) => (
+          {[['all', t('all')], ['notes', t('notepad')], ['media', lang === 'ar' ? 'التسجيلات' : 'Recordings'], ['images', t('images')], ['links', t('linksShort')], ['prompts', t('prompts')], ['snippets', t('snippets')], ['hours', t('hours')], ['sessions', t('sessions')]].map(([k, label]) => (
             <button key={k} className={'chip' + (scope === k ? '' : ' tag')} style={{ border: 0, cursor: 'pointer', opacity: scope === k ? 1 : .65 }}
               onClick={() => setScope(k)}>{label}</button>
           ))}

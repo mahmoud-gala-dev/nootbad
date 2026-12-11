@@ -10,7 +10,7 @@ const KINDS = [
 ]
 
 export default function Sessions() {
-  const { t, lang } = useApp()
+  const { t, lang, pending, clearPending } = useApp()
   const [list, setList] = React.useState([])
   const [activeId, setActiveId] = React.useState(null)
   const [items, setItems] = React.useState([])
@@ -34,6 +34,13 @@ export default function Sessions() {
     const rows = load()
     if (rows.length && !activeId) setActiveId(rows[0].id)
   }, [])
+
+  React.useEffect(() => {
+    if (pending && pending.appId === 'sessions' && pending.item && pending.item.id) {
+      setActiveId(pending.item.id)
+      clearPending()
+    }
+  }, [pending, clearPending])
 
   React.useEffect(() => {
     if (activeId) loadItems(activeId)

@@ -33,6 +33,7 @@ import Dhikr from './apps/Dhikr.jsx'
 import Sessions from './apps/Sessions.jsx'
 import Brief from './apps/Brief.jsx'
 import BugReport from './apps/BugReport.jsx'
+import Pricing from './apps/Pricing.jsx'
 
 export const APPS = [
   { id: 'search', cat: 'tools', nameKey: 'searchAll', Icon: SearchIcon, grad: 'g-search', w: 820, h: 600, C: Search },
@@ -46,6 +47,7 @@ export const APPS = [
   { id: 'diff', cat: 'dev', nameKey: 'diffTool', Icon: DiffIcon, grad: 'g-diff', w: 1000, h: 700, C: DiffTool },
   { id: 'devbox', cat: 'dev', nameKey: 'devbox', Icon: WrenchIcon, grad: 'g-dev', w: 960, h: 660, C: DevBox },
   { id: 'hours', cat: 'daily', nameKey: 'hours', Icon: CalcIcon, grad: 'g-hours', w: 780, h: 620, C: Hours },
+  { id: 'pricing', cat: 'daily', nameKey: 'pricing', Icon: CalcIcon, grad: 'g-price', w: 860, h: 660, C: Pricing },
   { id: 'brief', cat: 'daily', nameKey: 'brief', Icon: GridIcon, grad: 'g-brief', w: 780, h: 620, C: Brief },
   { id: 'prompts', cat: 'dev', nameKey: 'prompts', Icon: SparkIcon, grad: 'g-prompt', w: 940, h: 620, C: Prompts },
   { id: 'snippets', cat: 'dev', nameKey: 'snippets', Icon: NotepadIcon, grad: 'g-code', w: 940, h: 620, C: Snippets },

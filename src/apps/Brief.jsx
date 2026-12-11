@@ -3,12 +3,29 @@ import { useApp } from '../ctx.jsx'
 import { all, run } from '../db.js'
 import { fmtShort } from '../fmt.js'
 import { formatBytes } from '../recorder.js'
-import { NotepadIcon, ImageIcon, LinkIcon, FilmIcon, MicIcon, ClockIcon, BackupIcon, RefreshIcon } from '../icons.jsx'
+import { buildDailyReport } from '../dailyreport.js'
+import { fmtMinutes } from '../devtools.js'
+import { NotepadIcon, ImageIcon, LinkIcon, FilmIcon, MicIcon, ClockIcon, BackupIcon, RefreshIcon, CopyIcon, CheckIcon, DownloadIcon, CalcIcon } from '../icons.jsx'
+
+const pad = (n) => String(n).padStart(2, '0')
+const todayIso = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) }
 
 export default function Brief() {
   const { lang, openItem } = useApp()
   const ar = lang === 'ar'
   const [tick, setTick] = React.useState(0)
+  const [copied, setCopied] = React.useState(false)
+  const day = todayIso()
+
+  // Today only: this is the report section, not a second daily summary.
+  const today = React.useMemo(() => ({
+    hours: all('SELECT * FROM work_hours WHERE day = ? ORDER BY start', [day]),
+    notes: all('SELECT * FROM notes WHERE updated_at LIKE ? ORDER BY updated_at DESC', [day + '%']),
+    media: all('SELECT * FROM media WHERE created_at LIKE ? ORDER BY id DESC', [day + '%']),
+    links: all('SELECT * FROM links WHERE created_at LIKE ? ORDER BY id DESC', [day + '%']),
+    sessions: all('SELECT * FROM sessions WHERE created_at LIKE ? ORDER BY id DESC', [day + '%']),
+  }), [tick, day])
+  const minutes = today.hours.reduce((n, h) => n + (h.minutes || 0), 0)
 
   const data = React.useMemo(() => {
     const now = new Date().toISOString()
@@ -22,6 +39,21 @@ export default function Brief() {
     const stale = all('SELECT * FROM notes WHERE updated_at < ? ORDER BY updated_at LIMIT 5', [cutoff])
     return { due, upcoming, latest, stale }
   }, [tick, ar])
+
+  const next = data.upcoming.map((n) => (n.title || (ar ? 'ملاحظة' : 'note')) + ' · ' + new Date(n.reminder_at).toLocaleString(ar ? 'ar-EG' : 'en-GB'))
+  const report = buildDailyReport({ day, ...today, next, lang })
+
+  const copyReport = async () => {
+    try { await navigator.clipboard.writeText(report); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch (e) {}
+  }
+  const downloadReport = () => {
+    try {
+      const url = URL.createObjectURL(new Blob([report], { type: 'text/markdown;charset=utf-8' }))
+      const a = document.createElement('a')
+      a.href = url; a.download = 'report-' + day + '.md'; a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 4000)
+    } catch (e) {}
+  }
 
   const Row = ({ it }) => (
     <button className="result-row" onClick={() => openItem(it.app, it.raw)}>
@@ -37,6 +69,28 @@ export default function Brief() {
         <b className="grow">{ar ? 'موجز اليوم' : 'Daily brief'}</b>
         <button className="iconbtn" title={ar ? 'تحديث' : 'refresh'} onClick={() => setTick(tick + 1)}><RefreshIcon size={14} /></button>
       </div>
+
+      <section className="brief-sec">
+        <h4><CalcIcon size={13} /> {ar ? 'تقرير اليوم' : "Today's report"}</h4>
+        <div className="small muted" style={{ lineHeight: 1.9, marginBottom: 6 }}>
+          {ar
+            ? `ساعات: ${minutes ? fmtMinutes(minutes) : 'مفيش'} · ملاحظات: ${today.notes.length} · ملفات: ${today.media.length} · روابط: ${today.links.length} · جلسات: ${today.sessions.length}`
+            : `hours: ${minutes ? fmtMinutes(minutes) : 'none'} · notes: ${today.notes.length} · files: ${today.media.length} · links: ${today.links.length} · sessions: ${today.sessions.length}`}
+        </div>
+        {today.hours.length > 0 && today.hours.map((h) => (
+          <div key={h.id} className="small" style={{ display: 'flex', gap: 8, padding: '2px 0' }}>
+            <span dir="ltr" className="mono" style={{ opacity: .8 }}>{h.start}–{h.finish}</span>
+            <span className="grow">{h.task || (ar ? 'مهمة' : 'task')}</span>
+            <span className="muted">{fmtMinutes(h.minutes)}</span>
+          </div>
+        ))}
+        <textarea className="textarea mono" rows={6} readOnly value={report} style={{ fontSize: 12, marginTop: 8 }} />
+        <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+          <button className="btn primary sm" onClick={copyReport}>{copied ? <CheckIcon size={12} /> : <CopyIcon size={12} />} {ar ? 'انسخ التقرير' : 'copy report'}</button>
+          <button className="btn sm" onClick={downloadReport}><DownloadIcon size={12} /> .md</button>
+          <button className="btn sm ghost" onClick={() => openItem('hours', null)}>{ar ? 'افتح الساعات' : 'open hours'}</button>
+        </div>
+      </section>
 
       <section className="brief-sec">
         <h4><ClockIcon size={13} /> {ar ? 'تذكيرات مستحقة' : 'Due reminders'} ({data.due.length})</h4>

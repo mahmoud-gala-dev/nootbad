@@ -1,7 +1,7 @@
 import React from 'react'
 import { useApp } from '../ctx.jsx'
 import { all, run, one, nowISO } from '../db.js'
-import { fmtClock, elapsedSeconds, remainingSeconds, progress, parseRun, summarize, minutesOf, humanDuration } from '../focus.js'
+import { fmtClock, elapsedSeconds, remainingSeconds, progress, parseRun, summarize, minutesOf, humanDuration, weeklySummary, perTaskTotals } from '../focus.js'
 import { PlayIcon, StopIcon, PauseIcon, PlusIcon, TrashIcon, CheckIcon, ClockIcon, RefreshIcon } from '../icons.jsx'
 
 const KEY = 'focus_state'
@@ -28,6 +28,12 @@ export default function Focus() {
   const [title, setTitle] = React.useState('')
   const [flash, setFlash] = React.useState(false)
   const [note, setNote] = React.useState('')
+  const [phase, setPhase] = React.useState('focus')
+  const [breakLen, setBreakLen] = React.useState(5 * 60)
+  const [rounds, setRounds] = React.useState(4)
+  const [round, setRound] = React.useState(1)
+  const [autoBreak, setAutoBreak] = React.useState(true)
+  const [weekSessions, setWeekSessions] = React.useState([])
   const rangFor = React.useRef('')
 
   const loadTasks = React.useCallback(() => setTasks(all('SELECT * FROM focus_tasks ORDER BY done, id DESC')), [])
@@ -41,6 +47,9 @@ export default function Focus() {
     return map
   }, [sessions])
 
+  const loadWeek = React.useCallback(() => setWeekSessions(all('SELECT * FROM focus_sessions')), [])
+  React.useEffect(() => { loadWeek() }, [loadWeek])
+
   React.useEffect(() => {
     loadTasks(); loadSessions()
     try {
@@ -49,6 +58,9 @@ export default function Focus() {
         if (p.mode === 'stopwatch' || p.mode === 'timer') setMode(p.mode)
         if (Number(p.target) > 0) setTarget(Number(p.target))
         if (p.taskId != null) setTaskId(Number(p.taskId))
+        if (Number(p.breakLen) > 0) setBreakLen(Number(p.breakLen))
+        if (Number(p.rounds) > 0) setRounds(Number(p.rounds))
+        if (typeof p.autoBreak === 'boolean') setAutoBreak(p.autoBreak)
       }
     } catch (e) {}
     const saved = parseRun(getSetting(KEY))
@@ -88,15 +100,29 @@ export default function Focus() {
       }
     } catch (e) {}
     setFlash(true); setTimeout(() => setFlash(false), 1800)
+    const wasBreak = phase === 'break'
     finish(true)
+    if (wasBreak) {
+      setPhase('focus'); setTarget(target || 25 * 60); setBase(0); setStartedAt(null)
+      persist(null)
+    } else if (autoBreak) {
+      setRound((r) => Math.min(rounds, r + 1))
+      setPhase('break')
+      const bt = breakLen
+      setTarget(bt); setBase(0)
+      const startedAtNow = nowISO()
+      setStartedAt(startedAtNow)
+      persist({ mode: 'timer', target: bt, base: 0, startedAt: startedAtNow, taskId })
+      setNote(ar ? 'وقت الراحة — خد نفس' : 'break time')
+    }
   }, [left, running, mode, startedAt])
 
   const persist = (next) => putSetting(KEY, next ? JSON.stringify(next) : '')
 
   // keep the chosen mode, length and task so reopening lands where he left off
   React.useEffect(() => {
-    putSetting(PREF, JSON.stringify({ mode, target, taskId }))
-  }, [mode, target, taskId])
+    putSetting(PREF, JSON.stringify({ mode, target, taskId, breakLen, rounds, autoBreak }))
+  }, [mode, target, taskId, breakLen, rounds, autoBreak])
 
   const start = () => {
     setNow(Date.now())
@@ -122,8 +148,9 @@ export default function Focus() {
       const end = nowISO()
       run('INSERT INTO focus_sessions (task_id, mode, seconds, started_at, ended_at) VALUES (?,?,?,?,?)',
         [taskId, mode, seconds, new Date(Date.now() - seconds * 1000).toISOString(), end])
-      loadSessions()
+      loadSessions(); loadWeek()
       setNote((ar ? 'اتحفظت جلسة ' : 'saved ') + fmtClock(seconds))
+      if (phase === 'focus') setRound((r) => Math.min(rounds, r + 1))
     }
     setBase(0); setStartedAt(null)
     persist(null)
@@ -148,6 +175,8 @@ export default function Focus() {
   }
 
   const summary = summarize(sessions)
+  const week = weeklySummary(weekSessions, { lang })
+  const topTasks = perTaskTotals(weekSessions.filter((x) => (x.started_at || '').slice(0, 10) >= week.days[0].day), tasks).slice(0, 3)
   const currentTask = tasks.find((t) => t.id === taskId) || null
   const display = mode === 'timer' ? fmtClock(running ? left : (left || target)) : fmtClock(elapsed)
   const pct = mode === 'timer' ? progress(target, elapsed) : 0
@@ -162,6 +191,12 @@ export default function Focus() {
       </div>
 
       <div className="focus-clock card" style={{ display: 'grid', gap: 10, justifyItems: 'center', padding: 18, background: flash ? 'rgba(52,211,153,.16)' : undefined }}>
+        <div className="row" style={{ gap: 6 }}>
+          <span className="chip" style={{ border: 0, background: phase === 'break' ? 'rgba(52,211,153,.18)' : 'rgba(99,102,241,.18)' }}>
+            {phase === 'break' ? (ar ? 'راحة' : 'break') : (ar ? 'تركيز' : 'focus')}
+          </span>
+          <span className="small muted">{ar ? 'جلسة' : 'round'} <span dir="ltr">{round}</span> / <span dir="ltr">{rounds}</span></span>
+        </div>
         <div className="mono" dir="ltr" style={{ fontSize: 54, fontWeight: 700, letterSpacing: -1 }}>{display}</div>
         {mode === 'timer' && (
           <div style={{ width: '100%', height: 6, borderRadius: 99, background: 'rgba(255,255,255,.12)', overflow: 'hidden' }}>
@@ -204,6 +239,23 @@ export default function Focus() {
         )}
       </div>
 
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <span className="small muted">{ar ? 'استراحة' : 'break'}</span>
+        {[3, 5, 10].map((m) => (
+          <button key={m} className={'chip' + (breakLen === m * 60 ? '' : ' tag')} style={{ border: 0, cursor: 'pointer' }}
+            onClick={() => setBreakLen(m * 60)}>{m} {ar ? 'د' : 'm'}</button>
+        ))}
+        <span className="small muted">{ar ? 'جلسات' : 'rounds'}</span>
+        {[2, 4, 6].map((n) => (
+          <button key={n} className={'chip' + (rounds === n ? '' : ' tag')} style={{ border: 0, cursor: 'pointer' }}
+            onClick={() => setRounds(n)}>{n}</button>
+        ))}
+        <label className="row small" style={{ gap: 5 }}>
+          <input type="checkbox" checked={autoBreak} onChange={(e) => setAutoBreak(e.target.checked)} />
+          {ar ? 'راحة تلقائية بعد كل جلسة' : 'auto break'}
+        </label>
+      </div>
+
       <div className="card" style={{ display: 'grid', gap: 8 }}>
         <div className="row" style={{ gap: 8 }}>
           <b className="grow">{ar ? 'مهام التركيز' : 'Focus tasks'}</b>
@@ -233,6 +285,30 @@ export default function Focus() {
         <b>{ar ? 'النهاردة' : 'Today'}</b>
         <div className="row small muted"><span className="grow">{ar ? 'إجمالي التركيز' : 'total focus'}</span><span dir="ltr">{humanDuration(summary.totalSeconds, lang)}</span></div>
         <div className="row small muted"><span className="grow">{ar ? 'أطول جلسة' : 'longest session'}</span><span dir="ltr">{humanDuration(summary.longest, lang)}</span></div>
+        {week && week.count > 0 && (
+          <div style={{ marginTop: 8 }}>
+            <div className="row small muted" style={{ marginBottom: 4 }}>
+              <span className="grow">{ar ? 'آخر ٧ أيام' : 'last 7 days'}</span>
+              <span dir="ltr">{humanDuration(week.totalSeconds, lang)}</span>
+            </div>
+            <div style={{ display: 'flex', gap: 4, alignItems: 'flex-end', height: 54 }} dir="ltr">
+              {week.days.map((d) => {
+                const h = week.days.reduce((m, x) => Math.max(m, x.seconds), 0) || 1
+                return (
+                  <div key={d.day} style={{ flex: 1, display: 'grid', justifyItems: 'center', gap: 2 }} title={d.day + ' · ' + humanDuration(d.seconds, lang)}>
+                    <div style={{ width: '100%', height: Math.max(2, Math.round((d.seconds / h) * 40)), background: d.seconds ? 'var(--accent)' : 'rgba(255,255,255,.12)', borderRadius: 3 }} />
+                    <span style={{ fontSize: 9, opacity: .6 }}>{d.label}</span>
+                  </div>
+                )
+              })}
+            </div>
+            {topTasks.length > 0 && (
+              <div className="small muted" style={{ marginTop: 4 }}>
+                {topTasks.map((t) => t.title + ': ' + humanDuration(t.seconds, lang)).join(' · ')}
+              </div>
+            )}
+          </div>
+        )}
         {sessions.slice(0, 5).map((s) => (
           <div key={s.id} className="row small muted">
             <span className="grow" dir="ltr">{new Date(s.started_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span>

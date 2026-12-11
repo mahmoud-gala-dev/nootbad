@@ -1,13 +1,13 @@
 import React from 'react'
 import { useApp } from '../ctx.jsx'
 import { all, one } from '../db.js'
-import { SearchIcon, NotepadIcon, ImageIcon, LinkIcon, FilmIcon, MicIcon, SparkIcon, CalcIcon, ClockIcon } from '../icons.jsx'
+import { SearchIcon, NotepadIcon, ImageIcon, LinkIcon, FilmIcon, MicIcon, SparkIcon, CalcIcon, ClockIcon, WrenchIcon, GridIcon } from '../icons.jsx'
 import { formatBytes, formatTime } from '../recorder.js'
 import { fmtShort } from '../fmt.js'
 import { matches } from '../text.js'
 import AskPanel from './AskPanel.jsx'
 
-const KINDS = ['note', 'audio', 'screen', 'image', 'link', 'prompt', 'snippet', 'ask', 'hours', 'session']
+const KINDS = ['note', 'audio', 'screen', 'image', 'link', 'prompt', 'snippet', 'ask', 'error', 'idea', 'project', 'hours', 'session', 'focus']
 
 export default function Search() {
   const { t, openItem, lang } = useApp()
@@ -101,14 +101,81 @@ export default function Search() {
         }
       }
     }
-    if (scope === 'all' || scope === 'ask') {
-      for (const a of all('SELECT * FROM ask_cards WHERE archived = 0 ORDER BY id DESC')) {
+    if (scope === 'all' || scope === 'ask' || scope === 'archived') {
+      for (const a of all('SELECT * FROM ask_cards ORDER BY id DESC')) {
+        const archived = !!a.archived
+        if (scope === 'archived' && !archived) continue
+        if (scope !== 'archived' && archived && scope !== 'all') continue
         if (hit(a.title) || hit(a.body) || hit(a.tags) || hit(a.folder)) {
           out.push({
             kind: 'ask', id: a.id, app: 'ask', Icon: NotepadIcon,
             title: a.title || (a.body || '').split('\n')[0].slice(0, 48) || t('untitled'),
-            sub: (a.body || '').replace(/\s+/g, ' ').slice(0, 110),
-            meta: a.folder || a.tags || '',
+            sub: a.title ? (a.body || '').replace(/\s+/g, ' ').slice(0, 110) : [a.folder, a.tags].filter(Boolean).join(' · ') || (lang === 'ar' ? 'بطاقة نصية' : 'text card'),
+            meta: (archived ? (lang === 'ar' ? 'مؤرشف · ' : 'archived · ') : '') + (a.folder || a.tags || ''),
+          })
+        }
+      }
+    }
+    if (scope === 'all' || scope === 'error') {
+      for (const e of all('SELECT * FROM error_entries ORDER BY updated_at DESC')) {
+        if (hit(e.error) || hit(e.solution) || hit(e.tags) || hit(e.context)) {
+          out.push({
+            kind: 'error', id: e.id, app: 'errors', Icon: WrenchIcon,
+            title: (e.error || '').split('\n')[0].slice(0, 70) || (lang === 'ar' ? 'خطأ' : 'error'),
+            sub: (e.solution || '').replace(/\s+/g, ' ').slice(0, 110) || (lang === 'ar' ? 'من غير حل' : 'no fix'),
+            meta: e.solved ? (lang === 'ar' ? 'محلول' : 'solved') : (lang === 'ar' ? 'معلّق' : 'open'),
+          })
+        }
+      }
+    }
+    if (scope === 'all' || scope === 'idea') {
+      for (const i of all('SELECT * FROM ideas ORDER BY created_at DESC')) {
+        if (hit(i.text) || hit(i.tags)) {
+          out.push({
+            kind: 'idea', id: i.id, app: 'ideas', Icon: SparkIcon,
+            title: (i.text || '').slice(0, 70),
+            sub: i.kind === 'task' ? (lang === 'ar' ? 'مهمة' : 'task') : (lang === 'ar' ? 'فكرة' : 'idea'),
+            meta: i.status === 'done' ? (lang === 'ar' ? 'منجز' : 'done') : i.status === 'later' ? (lang === 'ar' ? 'مؤجل' : 'later') : (lang === 'ar' ? 'جديد' : 'new'),
+          })
+        }
+      }
+    }
+    if (scope === 'all' || scope === 'project') {
+      for (const p of all('SELECT * FROM projects ORDER BY updated_at DESC')) {
+        const items = all('SELECT * FROM project_items WHERE project_id = ?', [p.id])
+        const blob = [p.name, ...items.map((i) => i.text + ' ' + i.url)].join(' ')
+        if (hit(blob)) {
+          out.push({
+            kind: 'project', id: p.id, app: 'projects', Icon: GridIcon,
+            title: p.name || (lang === 'ar' ? 'مشروع' : 'project'),
+            sub: items.filter((i) => !i.done).map((i) => i.text || i.url).filter(Boolean).slice(0, 2).join(' · ') || (lang === 'ar' ? 'مفيش عناصر' : 'no items'),
+            meta: p.status === 'active' ? (lang === 'ar' ? 'شغّال' : 'active') : p.status === 'paused' ? (lang === 'ar' ? 'متوقف' : 'paused') : (lang === 'ar' ? 'خلص' : 'done'),
+          })
+        }
+      }
+    }
+    if (scope === 'all' || scope === 'focus') {
+      const ftasks = all('SELECT * FROM focus_tasks')
+      for (const t of ftasks) {
+        if (hit(t.title)) {
+          out.push({
+            kind: 'focus', id: 'task-' + t.id, app: 'focus', Icon: ClockIcon,
+            title: t.title || (lang === 'ar' ? 'مهمة تركيز' : 'focus task'),
+            sub: lang === 'ar' ? 'مهمة تركيز' : 'focus task',
+            meta: t.done ? (lang === 'ar' ? 'خلصت' : 'done') : (lang === 'ar' ? 'مفتوحة' : 'open'),
+          })
+        }
+      }
+      const fname = (id) => (ftasks.find((t) => t.id === Number(id)) || {}).title || ''
+      for (const f of all('SELECT * FROM focus_sessions ORDER BY started_at DESC LIMIT 400')) {
+        const title = fname(f.task_id) || (lang === 'ar' ? 'جلسة بدون مهمة' : 'session')
+        const day = (f.started_at || '').slice(0, 10)
+        if (hit(title) || hit(day)) {
+          out.push({
+            kind: 'focus', id: f.id, app: 'focus', Icon: ClockIcon,
+            title,
+            sub: day + ' · ' + fmtShort(f.started_at),
+            meta: Math.round((f.seconds || 0) / 60) + (lang === 'ar' ? ' د' : 'm'),
           })
         }
       }
@@ -176,7 +243,7 @@ export default function Search() {
     else if (e.key === 'Escape') { if (q) { e.stopPropagation(); setQ('') } }
   }
 
-  const kindLabel = { note: t('notepad'), image: t('images'), audio: t('audio'), screen: t('screen'), link: t('links'), prompt: t('prompts'), snippet: t('snippets'), hours: t('hours'), session: t('sessions'), ask: t('ask') }
+  const kindLabel = { note: t('notepad'), image: t('images'), audio: t('audio'), screen: t('screen'), link: t('links'), prompt: t('prompts'), snippet: t('snippets'), hours: t('hours'), session: t('sessions'), ask: t('ask'), error: t('errorBank'), idea: t('ideas'), project: t('projects'), focus: t('focus') }
   let idx = -1
 
   return (
@@ -189,7 +256,7 @@ export default function Search() {
             value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} />
         </div>
         <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center' }}>
-          {[['all', t('all')], ['notes', t('notepad')], ['media', lang === 'ar' ? 'التسجيلات' : 'Recordings'], ['images', t('images')], ['links', t('linksShort')], ['prompts', t('prompts')], ['snippets', t('snippets')], ['hours', t('hours')], ['sessions', t('sessions')], ['ask', t('ask')]].map(([k, label]) => (
+          {[['all', t('all')], ['notes', t('notepad')], ['media', lang === 'ar' ? 'التسجيلات' : 'Recordings'], ['images', t('images')], ['links', t('linksShort')], ['prompts', t('prompts')], ['snippets', t('snippets')], ['hours', t('hours')], ['sessions', t('sessions')], ['ask', t('ask')], ['archived', lang === 'ar' ? 'المؤرشف' : 'archive'], ['error', t('errorBank')], ['idea', t('ideas')], ['project', t('projects')], ['focus', t('focus')]].map(([k, label]) => (
             <button key={k} className={'chip' + (scope === k ? '' : ' tag')} style={{ border: 0, cursor: 'pointer', opacity: scope === k ? 1 : .65 }}
               onClick={() => setScope(k)}>{label}</button>
           ))}

@@ -73,3 +73,63 @@ export function humanDuration(seconds, lang = 'ar') {
 export function dayOf(iso) {
   return String(iso || '').slice(0, 10)
 }
+
+// ---- week view ----
+
+const DAY_MS = 86400000
+
+export function dayKey(ms) {
+  const d = new Date(ms)
+  const p = (n) => String(n).padStart(2, '0')
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())
+}
+
+// The last n days, oldest first, each with the day key and a short label.
+export function lastNDays(n = 7, nowMs = Date.now(), lang = 'ar') {
+  const out = []
+  for (let i = n - 1; i >= 0; i--) {
+    const ms = nowMs - i * DAY_MS
+    const d = new Date(ms)
+    out.push({
+      day: dayKey(ms),
+      label: d.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'short' }),
+      minutes: 0,
+      seconds: 0,
+    })
+  }
+  return out
+}
+
+export function weeklySummary(sessions, { nowMs = Date.now(), days = 7, lang = 'ar' } = {}) {
+  const buckets = lastNDays(days, nowMs, lang)
+  const byDay = new Map(buckets.map((b) => [b.day, b]))
+  let total = 0
+  let count = 0
+  let longest = 0
+  for (const s of sessions || []) {
+    const key = dayOf(s.started_at) || dayKey(Date.parse(s.started_at) || nowMs)
+    const bucket = byDay.get(key)
+    if (!bucket) continue
+    const seconds = Math.max(0, Number(s.seconds) || 0)
+    total += seconds
+    count += 1
+    longest = Math.max(longest, seconds)
+    bucket.seconds += seconds
+    bucket.minutes = minutesOf(bucket.seconds)
+  }
+  const best = buckets.reduce((a, b) => (b.seconds > a.seconds ? b : a), buckets[0] || { seconds: 0 })
+  return { days: buckets, totalSeconds: total, minutes: minutesOf(total), count, longest, best }
+}
+
+export function perTaskTotals(sessions, tasks = []) {
+  const names = new Map((tasks || []).map((t) => [Number(t.id), t.title || '']))
+  const map = new Map()
+  for (const s of sessions || []) {
+    if (s.task_id == null) continue
+    const id = Number(s.task_id)
+    map.set(id, (map.get(id) || 0) + (Number(s.seconds) || 0))
+  }
+  return [...map.entries()]
+    .map(([id, seconds]) => ({ id, title: names.get(id) || ('#' + id), seconds }))
+    .sort((a, b) => b.seconds - a.seconds)
+}

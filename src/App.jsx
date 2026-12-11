@@ -38,6 +38,9 @@ import { emptyLayout, parseLayout, withPos, resetPositions, toggleHidden, clampP
 import Pricing from './apps/Pricing.jsx'
 import Focus from './apps/Focus.jsx'
 import Ask from './apps/Ask.jsx'
+import ErrorBank from './apps/ErrorBank.jsx'
+import Ideas from './apps/Ideas.jsx'
+import Projects from './apps/Projects.jsx'
 
 export const APPS = [
   { id: 'search', cat: 'tools', nameKey: 'searchAll', Icon: SearchIcon, grad: 'g-search', w: 820, h: 600, C: Search },
@@ -58,6 +61,9 @@ export const APPS = [
   { id: 'snippets', cat: 'dev', nameKey: 'snippets', Icon: NotepadIcon, grad: 'g-code', w: 940, h: 620, C: Snippets },
   { id: 'bugreport', cat: 'dev', nameKey: 'bugReport', Icon: TagIcon, grad: 'g-bug', w: 900, h: 680, C: BugReport },
   { id: 'ask', cat: 'dev', nameKey: 'ask', Icon: NotepadIcon, grad: 'g-ask', w: 940, h: 700, C: Ask },
+  { id: 'errors', cat: 'dev', nameKey: 'errorBank', Icon: WrenchIcon, grad: 'g-error', w: 900, h: 680, C: ErrorBank },
+  { id: 'ideas', cat: 'daily', nameKey: 'ideas', Icon: SparkIcon, grad: 'g-ideas', w: 820, h: 640, C: Ideas },
+  { id: 'projects', cat: 'daily', nameKey: 'projects', Icon: GridIcon, grad: 'g-projects', w: 940, h: 660, C: Projects },
   { id: 'sessions', cat: 'daily', nameKey: 'sessions', Icon: ClockIcon, grad: 'g-session', w: 940, h: 620, C: Sessions },
   { id: 'dhikr', cat: 'daily', nameKey: 'dhikr', Icon: MicIcon, grad: 'g-dhikr', w: 820, h: 580, C: Dhikr },
   { id: 'settings', cat: 'tools', nameKey: 'settings', Icon: SettingsIcon, grad: 'g-settings', w: 760, h: 580, C: Settings },

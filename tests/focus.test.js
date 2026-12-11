@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { fmtClock, minutesOf, elapsedSeconds, remainingSeconds, progress, parseRun, summarize, dayOf, humanDuration } from '../src/focus.js'
+import { fmtClock, minutesOf, elapsedSeconds, remainingSeconds, progress, parseRun, summarize, dayOf, humanDuration, lastNDays, weeklySummary, perTaskTotals } from '../src/focus.js'
 
 describe('focus clock', () => {
   it('prints minutes:seconds and hours when needed', () => {
@@ -94,5 +94,36 @@ describe('today summary', () => {
   it('takes the day from an ISO stamp', () => {
     expect(dayOf('2026-12-11T10:00:00.000Z')).toBe('2026-12-11')
     expect(dayOf('')).toBe('')
+  })
+})
+
+describe('week view', () => {
+  const now = Date.parse('2026-12-11T12:00:00.000Z')
+
+  it('builds the last seven days, oldest first', () => {
+    const days = lastNDays(7, now, 'en')
+    expect(days.length).toBe(7)
+    expect(days[6].day).toBe(days[6].day)
+    expect(new Set(days.map((d) => d.day)).size).toBe(7)
+  })
+
+  it('adds up the sessions per day and in total', () => {
+    const sessions = [
+      { started_at: '2026-12-11T09:00:00.000Z', seconds: 1500, task_id: 1 },
+      { started_at: '2026-12-11T11:00:00.000Z', seconds: 600, task_id: 1 },
+      { started_at: '2026-12-09T08:00:00.000Z', seconds: 300, task_id: 2 },
+      { started_at: '2026-11-01T08:00:00.000Z', seconds: 9999, task_id: 2 },
+    ]
+    const w = weeklySummary(sessions, { nowMs: now, days: 7, lang: 'en' })
+    expect(w.totalSeconds).toBe(2400)
+    expect(w.count).toBe(3)
+    expect(w.longest).toBe(1500)
+    expect(w.days.reduce((n, d) => n + d.seconds, 0)).toBe(2400)
+  })
+
+  it('ranks the tasks by time', () => {
+    const totals = perTaskTotals([{ task_id: 1, seconds: 600 }, { task_id: 1, seconds: 300 }, { task_id: 2, seconds: 1200 }], [{ id: 1, title: 'مراجعة' }, { id: 2, title: 'تقرير' }])
+    expect(totals[0]).toMatchObject({ id: 2, title: 'تقرير', seconds: 1200 })
+    expect(totals[1]).toMatchObject({ id: 1, title: 'مراجعة', seconds: 900 })
   })
 })

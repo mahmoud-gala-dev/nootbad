@@ -497,6 +497,9 @@ kbd { font-family: inherit; font-size: 11.5px; background: var(--surface-2); bor
 .g-price { background: linear-gradient(150deg, #34d399, #0ea5e9); }
 .g-focus { background: linear-gradient(150deg, #6366f1, #ec4899); }
 .g-ask { background: linear-gradient(150deg, #f59e0b, #ef4444); }
+.g-error { background: linear-gradient(150deg, #ef4444, #7c3aed); }
+.g-ideas { background: linear-gradient(150deg, #fbbf24, #f472b6); }
+.g-projects { background: linear-gradient(150deg, #0ea5e9, #22c55e); }
 .ask-card { padding: 10px; }
 .ask-card .iconbtn { width: 26px; height: 26px; }
 .g-dhikr { background: linear-gradient(150deg, #34d399, #0d9488); }

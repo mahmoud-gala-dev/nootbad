@@ -648,3 +648,34 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
 }
 /* the click target for an icon button is small; keep it reachable by keyboard */
 .iconbtn { min-width: 28px; min-height: 28px; display: inline-flex; align-items: center; justify-content: center; }
+
+
+/* the desktop is one grid of boxes: each tool has a visible frame, and
+   dragging one onto another swaps their places instead of overlapping */
+.icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 108px);
+  gap: 10px;
+  padding: 14px;
+  align-content: start;
+  justify-content: start;
+}
+.icon-grid .icon-tile {
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, .035);
+  border-radius: 12px;
+  padding: 10px 4px 8px;
+  margin: 0;
+}
+.icon-grid .icon-tile:hover { border-color: rgba(96, 165, 250, .5); background: rgba(96, 165, 250, .1); }
+.icon-grid .icon-tile.dragging { opacity: .45; }
+.icon-grid .icon-tile.over { outline: 2px dashed var(--focus); outline-offset: 2px; }
+.start-grid { grid-template-columns: repeat(auto-fill, 108px); gap: 10px; }
+.start-item {
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, .035);
+  border-radius: 12px;
+  padding: 10px 6px;
+  cursor: grab;
+}
+.start-item:hover { border-color: rgba(96, 165, 250, .5); background: rgba(96, 165, 250, .1); }

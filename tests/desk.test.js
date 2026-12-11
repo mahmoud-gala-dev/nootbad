@@ -6,12 +6,12 @@ import {
 
 describe('desktop layout', () => {
   it('starts empty', () => {
-    expect(emptyLayout()).toEqual({ pos: {}, hidden: [], closed: [] })
+    expect(emptyLayout()).toEqual({ pos: {}, hidden: [], closed: [], order: [] })
   })
 
   it('survives junk instead of throwing', () => {
-    expect(parseLayout('not json')).toEqual({ pos: {}, hidden: [], closed: [] })
-    expect(parseLayout('{"pos":{"a":{"x":"oops"}},"hidden":"nope"}')).toEqual({ pos: {}, hidden: [], closed: [] })
+    expect(parseLayout('not json')).toEqual({ pos: {}, hidden: [], closed: [], order: [] })
+    expect(parseLayout('{"pos":{"a":{"x":"oops"}},"hidden":"nope"}')).toEqual({ pos: {}, hidden: [], closed: [], order: [] })
   })
 
   it('round-trips positions and hidden apps', () => {
@@ -76,5 +76,25 @@ describe('folded groups on a crowded desktop', () => {
     const l = parseLayout('{"pos":{"notepad":{"x":10,"y":20}},"hidden":["links"]}')
     expect(l.closed).toEqual([])
     expect(l.pos.notepad).toEqual({ x: 10, y: 20 })
+  })
+})
+
+describe('box order', () => {
+  it('moves a dragged box into the slot it was dropped on', async () => {
+    const { withOrder, applyOrder, emptyLayout } = await import('../src/desk.js')
+    let l = withOrder(emptyLayout(), 'notepad', 'diff')
+    expect(l.order).toEqual(['notepad', 'diff'])
+    l = withOrder(l, 'settings', 'notepad')
+    expect(l.order).toEqual(['settings', 'notepad', 'diff'])
+    const apps = [{ id: 'diff' }, { id: 'notepad' }, { id: 'settings' }, { id: 'links' }]
+    expect(applyOrder(apps, l.order).map((a) => a.id)).toEqual(['settings', 'notepad', 'diff', 'links'])
+  })
+
+  it('keeps every box, never duplicates one', async () => {
+    const { withOrder, emptyLayout } = await import('../src/desk.js')
+    let l = emptyLayout()
+    for (const id of ['a', 'b', 'c', 'd']) l = withOrder(l, id, 'a')
+    expect(l.order.slice().sort()).toEqual(['a', 'b', 'c', 'd'])
+    expect(withOrder(l, 'a', 'a').order).toEqual(l.order)
   })
 })

@@ -15,7 +15,7 @@ import {
   GridIcon, ClockIcon, WrenchIcon, DiffIcon, CalcIcon, PenIcon, TagIcon, PlayIcon, CopyIcon, ArrowUpIcon, SparkIcon,
 } from './icons.jsx'
 import DesktopPanel from './DesktopPanel.jsx'
-import { emptyLayout, parseLayout, withPos, resetPositions, toggleHidden, toggleGroup, parseWallpaper, wallpaperCss } from './desk.js'
+import { emptyLayout, parseLayout, withOrder, applyOrder, resetPositions, toggleHidden, parseWallpaper, wallpaperCss } from './desk.js'
 import { toApp as externalToApp, normalizeUrl, titleFromUrl } from './external.js'
 import WindowFrame from './shell/WindowFrame.jsx'
 import DesktopIcons from './shell/DesktopIcons.jsx'
@@ -108,7 +108,6 @@ export default function App() {
   const [wallpaperUrl, setWallpaperUrl] = React.useState('')
   const [deskPanel, setDeskPanel] = React.useState(false)
   const [externals, setExternals] = React.useState([])
-  const [drag, setDrag] = React.useState(null)
   const [narrow, setNarrow] = React.useState(() => typeof window !== 'undefined' && window.innerWidth < 780)
   const [stats, setStats] = React.useState({ notes: 0, media: 0, links: 0 })
   const [locked, setLocked] = React.useState(false)
@@ -354,12 +353,8 @@ export default function App() {
   ]
 
   const allApps = React.useMemo(() => [...APPS, ...externals.map(externalToApp)], [externals])
-  const visibleApps = allApps.filter((a) => !layout.hidden.includes(a.id))
-  const freeApps = narrow ? [] : visibleApps.filter((a) => layout.pos[a.id]).map((a) => ({ ...a, pos: layout.pos[a.id] }))
-  const gridApps = visibleApps.filter((a) => narrow || !layout.pos[a.id])
-  const groups = CATS
-    .map(([cat, key]) => ({ cat, label: t(key), list: gridApps.filter((a) => a.cat === cat), closed: layout.closed.includes(cat) }))
-    .filter((g) => g.list.length)
+  const visibleApps = applyOrder(allApps.filter((a) => !layout.hidden.includes(a.id)), layout.order)
+  const reorder = (from, to) => changeLayout(withOrder(layoutRef.current, from, to))
 
   const openTile = (a) => (a.external ? window.open(a.url, '_blank', 'noopener,noreferrer') : openApp(a.id))
 
@@ -395,19 +390,15 @@ export default function App() {
           ])
         }}>
         <DesktopIcons
-          groups={groups}
-          freeApps={freeApps}
+          apps={visibleApps}
           lang={lang}
           t={t}
           selected={selected}
-          drag={drag}
-          setDrag={setDrag}
           onSelect={setSelected}
           onOpen={openTile}
           onMenu={tileMenu}
-          onMove={(id, x, y) => changeLayout(withPos(layoutRef.current, id, x, y))}
+          onReorder={reorder}
           onOpenPanel={() => setDeskPanel(true)}
-          onToggleGroup={(cat) => changeLayout(toggleGroup(layoutRef.current, cat))}
           emptyText={lang === 'ar' ? 'كل البرامج مخفية — دوس هنا تظهرها تاني' : 'All apps are hidden — tap here to show them'}
         />
 
@@ -426,8 +417,8 @@ export default function App() {
         ))}
 
         {startOpen && (
-          <StartMenu apps={allApps} t={t} lang={lang}
-            onOpen={openApp}
+          <StartMenu apps={applyOrder(allApps, layout.order)} t={t} lang={lang}
+            onOpen={openApp} onReorder={reorder}
             onOpenExternal={(a) => window.open(a.url, '_blank', 'noopener,noreferrer')} />
         )}
 

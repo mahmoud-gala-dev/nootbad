@@ -13,7 +13,7 @@ export const GRADIENTS = {
 export const SOLIDS = ['#0b1224', '#101826', '#161616', '#1d2a35', '#2b2136', '#12312a', '#f4f1ea', '#e9eef5']
 
 export function emptyLayout() {
-  return { pos: {}, hidden: [], closed: [] }
+  return { pos: {}, hidden: [], closed: [], order: [] }
 }
 
 export function parseLayout(raw) {
@@ -26,7 +26,9 @@ export function parseLayout(raw) {
     const hidden = Array.isArray(v.hidden) ? v.hidden.filter((x) => typeof x === 'string') : []
     // groups folded shut on the desktop, so a crowded desk stays readable
     const closed = Array.isArray(v.closed) ? v.closed.filter((x) => typeof x === 'string') : []
-    return { pos, hidden: [...new Set(hidden)], closed: [...new Set(closed)] }
+    // the order the boxes sit in on the desktop and in the start menu
+    const order = Array.isArray(v.order) ? v.order.filter((x) => typeof x === 'string') : []
+    return { pos, hidden: [...new Set(hidden)], closed: [...new Set(closed)], order: [...new Set(order)] }
   } catch (e) {
     return emptyLayout()
   }
@@ -50,6 +52,31 @@ export function toggleHidden(layout, id) {
   const l = parseLayout(layout)
   const hidden = l.hidden.includes(id) ? l.hidden.filter((x) => x !== id) : [...l.hidden, id]
   return { ...l, hidden }
+}
+
+// Drag one box onto another: the dragged one takes that slot and everything
+// between them shifts, so no box ever lands on top of another.
+export function withOrder(layout, fromId, toId) {
+  const l = parseLayout(layout)
+  if (!fromId || !toId || fromId === toId) return l
+  const order = l.order.length ? [...l.order] : []
+  if (!order.includes(fromId)) order.push(fromId)
+  if (!order.includes(toId)) order.push(toId)
+  order.splice(order.indexOf(fromId), 1)
+  const to = order.indexOf(toId)
+  order.splice(to < 0 ? order.length : to, 0, fromId)
+  return { ...l, order }
+}
+
+export function applyOrder(list, order) {
+  const rows = list || []
+  const seq = Array.isArray(order) ? order : []
+  if (!seq.length) return rows
+  const rank = new Map(seq.map((id, i) => [id, i]))
+  return rows
+    .map((row, i) => ({ row, i, r: rank.has(row.id) ? rank.get(row.id) : 1000 + i }))
+    .sort((a, b) => a.r - b.r)
+    .map((x) => x.row)
 }
 
 export function toggleGroup(layout, cat) {

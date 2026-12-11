@@ -3,8 +3,33 @@ import ExternalGlyph from '../ExternalGlyph.jsx'
 
 // The start menu doubles as the icon launcher: type a letter and the list
 // narrows, so 40 tools still take one keystroke to reach.
-export default function StartMenu({ apps, onOpen, onOpenExternal, t, lang }) {
+export default function StartMenu({ apps, onOpen, onOpenExternal, onReorder, t, lang }) {
   const [q, setQ] = React.useState('')
+  const overRef = React.useRef(null)
+
+  // drag one box onto another to put it in that slot
+  const startDrag = (e, a) => {
+    if (e.button !== 0) return
+    const sx = e.clientX
+    const sy = e.clientY
+    let moved = false
+    const move = (ev) => {
+      if (!moved && Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) < 6) return
+      moved = true
+      const el = document.elementFromPoint(ev.clientX, ev.clientY)
+      const box = el && el.closest ? el.closest('.start-item') : null
+      overRef.current = box ? box.getAttribute('data-app') : null
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      const to = overRef.current
+      overRef.current = null
+      if (moved && to && to !== a.id && onReorder) onReorder(a.id, to)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
   const inputRef = React.useRef(null)
   React.useEffect(() => { if (inputRef.current) inputRef.current.focus() }, [])
 
@@ -22,7 +47,8 @@ export default function StartMenu({ apps, onOpen, onOpenExternal, t, lang }) {
       </div>
       <div className="start-grid">
         {list.map((a) => (
-          <button key={a.id} className="start-item" onClick={() => (a.external ? onOpenExternal(a) : onOpen(a.id))}>
+          <button key={a.id} className="start-item" data-app={a.id} onPointerDown={(e) => startDrag(e, a)}
+            onClick={() => (a.external ? onOpenExternal(a) : onOpen(a.id))}>
             {a.external ? <ExternalGlyph app={a} size={20} /> : <span className={'icon-glyph ' + a.grad}><a.Icon size={20} /></span>}
             {a.external ? a.title : t(a.nameKey)}
           </button>

@@ -1,70 +1,66 @@
 import React from 'react'
-import { clampPos } from '../desk.js'
 import ExternalGlyph from '../ExternalGlyph.jsx'
 
-// The icon grid: grouped tiles, free-position tiles, drag to place, double
-// click to open, right click for the tile menu.
-export default function DesktopIcons({ groups, freeApps, lang, t, selected, drag, setDrag, onSelect, onOpen, onMenu, onMove, onOpenPanel, onToggleGroup, emptyText }) {
-  const wrapRef = React.useRef(null)
+// One grid of boxes. Every tool has its own visible box, dragging a box onto
+// another puts it in that slot and the rest shift along, so two boxes never
+// share a place. The order is saved by the caller.
+export default function DesktopIcons({ apps, lang, t, selected, onSelect, onOpen, onMenu, onReorder, onOpenPanel, emptyText }) {
+  const [dragId, setDragId] = React.useState(null)
+  const [overId, setOverId] = React.useState(null)
+  const overRef = React.useRef(null)
+  const list = apps || []
 
   const startDrag = (e, a) => {
     if (e.button !== 0) return
-    const wrap = wrapRef.current
-    if (!wrap) return
-    const rect = e.currentTarget.getBoundingClientRect()
-    const wrapRect = wrap.getBoundingClientRect()
-    const base = { x: rect.left - wrapRect.left + wrap.scrollLeft, y: rect.top - wrapRect.top + wrap.scrollTop }
-    const sx = e.clientX, sy = e.clientY
+    const sx = e.clientX
+    const sy = e.clientY
     let moved = false
+    setDragId(a.id)
     const move = (ev) => {
-      const dx = ev.clientX - sx, dy = ev.clientY - sy
-      if (!moved && Math.abs(dx) + Math.abs(dy) < 6) return
+      if (!moved && Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) < 6) return
       moved = true
-      setDrag({ id: a.id, dx, dy })
+      const el = document.elementFromPoint(ev.clientX, ev.clientY)
+      const tile = el && el.closest ? el.closest('.icon-tile') : null
+      const id = tile ? tile.getAttribute('data-app') : null
+      const next = id && id !== a.id ? id : null
+      overRef.current = next
+      setOverId(next)
     }
-    const up = (ev) => {
+    const up = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
-      setDrag(null)
-      if (!moved) return
-      const p = clampPos(base.x + (ev.clientX - sx), base.y + (ev.clientY - sy), {
-        width: wrap.clientWidth, height: Math.max(wrap.clientHeight, wrap.scrollHeight), tileW: 104, tileH: 114,
-      })
-      onMove(a.id, p.x, p.y)
+      if (moved && overRef.current) onReorder(a.id, overRef.current)
+      overRef.current = null
+      setDragId(null)
+      setOverId(null)
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
   }
 
-  const renderTile = (a, style) => (
-    <button key={a.id}
-      className={'icon-tile' + (selected === a.id ? ' selected' : '') + (drag && drag.id === a.id ? ' dragging' : '')}
-      style={drag && drag.id === a.id ? { ...(style || {}), transform: 'translate(' + drag.dx + 'px, ' + drag.dy + 'px)', zIndex: 60 } : style}
-      data-app={a.id}
-      onPointerDown={(e) => startDrag(e, a)}
-      onDoubleClick={() => onOpen(a)}
-      onClick={(e) => { e.stopPropagation(); onSelect(a.id) }}
-      onContextMenu={(e) => { e.stopPropagation(); onMenu(e, a) }}>
-      {a.external ? <ExternalGlyph app={a} /> : <span className={'icon-glyph ' + a.grad}><a.Icon size={27} /></span>}
-      <span className="icon-label">{a.external ? a.title : t(a.nameKey)}</span>
-    </button>
-  )
+  if (!list.length) {
+    return (
+      <div className="icon-grid">
+        <div className="desk-group" style={{ cursor: 'pointer' }} onClick={onOpenPanel}>{emptyText}</div>
+      </div>
+    )
+  }
 
   return (
-    <div className="icons-wrap" ref={wrapRef}>
-      {groups.map((g) => (
-        <React.Fragment key={g.cat}>
-          <button className="desk-group" data-group={g.cat} aria-expanded={!g.closed}
-            onClick={(e) => { e.stopPropagation(); onToggleGroup(g.cat) }}>
-            {g.closed ? '▸' : '▾'} {g.label} <span className="muted">({g.list.length})</span>
-          </button>
-          {!g.closed && g.list.map((a) => renderTile(a))}
-        </React.Fragment>
+    <div className="icon-grid" data-test="icon-grid">
+      {list.map((a) => (
+        <button key={a.id}
+          className={'icon-tile' + (selected === a.id ? ' selected' : '') + (dragId === a.id ? ' dragging' : '') + (overId === a.id ? ' over' : '')}
+          data-app={a.id}
+          aria-label={a.external ? a.title : t(a.nameKey)}
+          onPointerDown={(e) => startDrag(e, a)}
+          onDoubleClick={() => onOpen(a)}
+          onClick={(e) => { e.stopPropagation(); onSelect(a.id) }}
+          onContextMenu={(e) => { e.stopPropagation(); onMenu(e, a) }}>
+          {a.external ? <ExternalGlyph app={a} /> : <span className={'icon-glyph ' + a.grad}><a.Icon size={27} /></span>}
+          <span className="icon-label">{a.external ? a.title : t(a.nameKey)}</span>
+        </button>
       ))}
-      {freeApps.map((a) => renderTile(a, { position: 'absolute', left: a.pos.x, top: a.pos.y, margin: 0 }))}
-      {!groups.length && !freeApps.length && (
-        <div className="desk-group" style={{ cursor: 'pointer' }} onClick={onOpenPanel}>{emptyText}</div>
-      )}
     </div>
   )
 }

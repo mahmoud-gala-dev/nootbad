@@ -7,7 +7,7 @@ import { fmtShort } from '../fmt.js'
 import { matches } from '../text.js'
 import AskPanel from './AskPanel.jsx'
 
-const KINDS = ['note', 'audio', 'screen', 'image', 'link', 'prompt', 'snippet', 'hours', 'session']
+const KINDS = ['note', 'audio', 'screen', 'image', 'link', 'prompt', 'snippet', 'ask', 'hours', 'session']
 
 export default function Search() {
   const { t, openItem, lang } = useApp()
@@ -101,6 +101,18 @@ export default function Search() {
         }
       }
     }
+    if (scope === 'all' || scope === 'ask') {
+      for (const a of all('SELECT * FROM ask_cards WHERE archived = 0 ORDER BY id DESC')) {
+        if (hit(a.title) || hit(a.body) || hit(a.tags) || hit(a.folder)) {
+          out.push({
+            kind: 'ask', id: a.id, app: 'ask', Icon: NotepadIcon,
+            title: a.title || (a.body || '').split('\n')[0].slice(0, 48) || t('untitled'),
+            sub: (a.body || '').replace(/\s+/g, ' ').slice(0, 110),
+            meta: a.folder || a.tags || '',
+          })
+        }
+      }
+    }
     if (scope === 'all' || scope === 'hours') {
       for (const h of all('SELECT * FROM work_hours ORDER BY day DESC, id DESC')) {
         if (hit(h.task) || hit(h.day) || hit(h.start) || hit(h.finish)) {
@@ -164,7 +176,7 @@ export default function Search() {
     else if (e.key === 'Escape') { if (q) { e.stopPropagation(); setQ('') } }
   }
 
-  const kindLabel = { note: t('notepad'), image: t('images'), audio: t('audio'), screen: t('screen'), link: t('links'), prompt: t('prompts'), snippet: t('snippets'), hours: t('hours'), session: t('sessions') }
+  const kindLabel = { note: t('notepad'), image: t('images'), audio: t('audio'), screen: t('screen'), link: t('links'), prompt: t('prompts'), snippet: t('snippets'), hours: t('hours'), session: t('sessions'), ask: t('ask') }
   let idx = -1
 
   return (
@@ -177,7 +189,7 @@ export default function Search() {
             value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} />
         </div>
         <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center' }}>
-          {[['all', t('all')], ['notes', t('notepad')], ['media', lang === 'ar' ? 'التسجيلات' : 'Recordings'], ['images', t('images')], ['links', t('linksShort')], ['prompts', t('prompts')], ['snippets', t('snippets')], ['hours', t('hours')], ['sessions', t('sessions')]].map(([k, label]) => (
+          {[['all', t('all')], ['notes', t('notepad')], ['media', lang === 'ar' ? 'التسجيلات' : 'Recordings'], ['images', t('images')], ['links', t('linksShort')], ['prompts', t('prompts')], ['snippets', t('snippets')], ['hours', t('hours')], ['sessions', t('sessions')], ['ask', t('ask')]].map(([k, label]) => (
             <button key={k} className={'chip' + (scope === k ? '' : ' tag')} style={{ border: 0, cursor: 'pointer', opacity: scope === k ? 1 : .65 }}
               onClick={() => setScope(k)}>{label}</button>
           ))}

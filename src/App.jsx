@@ -37,6 +37,7 @@ import DesktopPanel from './DesktopPanel.jsx'
 import { emptyLayout, parseLayout, withPos, resetPositions, toggleHidden, clampPos, parseWallpaper, wallpaperCss } from './desk.js'
 import Pricing from './apps/Pricing.jsx'
 import Focus from './apps/Focus.jsx'
+import Ask from './apps/Ask.jsx'
 
 export const APPS = [
   { id: 'search', cat: 'tools', nameKey: 'searchAll', Icon: SearchIcon, grad: 'g-search', w: 820, h: 600, C: Search },
@@ -56,6 +57,7 @@ export const APPS = [
   { id: 'prompts', cat: 'dev', nameKey: 'prompts', Icon: SparkIcon, grad: 'g-prompt', w: 940, h: 620, C: Prompts },
   { id: 'snippets', cat: 'dev', nameKey: 'snippets', Icon: NotepadIcon, grad: 'g-code', w: 940, h: 620, C: Snippets },
   { id: 'bugreport', cat: 'dev', nameKey: 'bugReport', Icon: TagIcon, grad: 'g-bug', w: 900, h: 680, C: BugReport },
+  { id: 'ask', cat: 'dev', nameKey: 'ask', Icon: NotepadIcon, grad: 'g-ask', w: 940, h: 700, C: Ask },
   { id: 'sessions', cat: 'daily', nameKey: 'sessions', Icon: ClockIcon, grad: 'g-session', w: 940, h: 620, C: Sessions },
   { id: 'dhikr', cat: 'daily', nameKey: 'dhikr', Icon: MicIcon, grad: 'g-dhikr', w: 820, h: 580, C: Dhikr },
   { id: 'settings', cat: 'tools', nameKey: 'settings', Icon: SettingsIcon, grad: 'g-settings', w: 760, h: 580, C: Settings },

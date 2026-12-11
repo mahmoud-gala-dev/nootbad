@@ -4,7 +4,7 @@ import ExternalGlyph from '../ExternalGlyph.jsx'
 
 // The icon grid: grouped tiles, free-position tiles, drag to place, double
 // click to open, right click for the tile menu.
-export default function DesktopIcons({ groups, freeApps, lang, t, selected, drag, setDrag, onSelect, onOpen, onMenu, onMove, onOpenPanel, emptyText }) {
+export default function DesktopIcons({ groups, freeApps, lang, t, selected, drag, setDrag, onSelect, onOpen, onMenu, onMove, onOpenPanel, onToggleGroup, emptyText }) {
   const wrapRef = React.useRef(null)
 
   const startDrag = (e, a) => {
@@ -54,8 +54,11 @@ export default function DesktopIcons({ groups, freeApps, lang, t, selected, drag
     <div className="icons-wrap" ref={wrapRef}>
       {groups.map((g) => (
         <React.Fragment key={g.cat}>
-          <div className="desk-group">{g.label}</div>
-          {g.list.map((a) => renderTile(a))}
+          <button className="desk-group" data-group={g.cat} aria-expanded={!g.closed}
+            onClick={(e) => { e.stopPropagation(); onToggleGroup(g.cat) }}>
+            {g.closed ? '▸' : '▾'} {g.label} <span className="muted">({g.list.length})</span>
+          </button>
+          {!g.closed && g.list.map((a) => renderTile(a))}
         </React.Fragment>
       ))}
       {freeApps.map((a) => renderTile(a, { position: 'absolute', left: a.pos.x, top: a.pos.y, margin: 0 }))}

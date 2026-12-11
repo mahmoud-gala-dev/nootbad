@@ -13,7 +13,7 @@ export const GRADIENTS = {
 export const SOLIDS = ['#0b1224', '#101826', '#161616', '#1d2a35', '#2b2136', '#12312a', '#f4f1ea', '#e9eef5']
 
 export function emptyLayout() {
-  return { pos: {}, hidden: [] }
+  return { pos: {}, hidden: [], closed: [] }
 }
 
 export function parseLayout(raw) {
@@ -24,7 +24,9 @@ export function parseLayout(raw) {
       if (p && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y))) pos[id] = { x: Math.max(0, Math.round(Number(p.x))), y: Math.max(0, Math.round(Number(p.y))) }
     }
     const hidden = Array.isArray(v.hidden) ? v.hidden.filter((x) => typeof x === 'string') : []
-    return { pos, hidden: [...new Set(hidden)] }
+    // groups folded shut on the desktop, so a crowded desk stays readable
+    const closed = Array.isArray(v.closed) ? v.closed.filter((x) => typeof x === 'string') : []
+    return { pos, hidden: [...new Set(hidden)], closed: [...new Set(closed)] }
   } catch (e) {
     return emptyLayout()
   }
@@ -48,6 +50,16 @@ export function toggleHidden(layout, id) {
   const l = parseLayout(layout)
   const hidden = l.hidden.includes(id) ? l.hidden.filter((x) => x !== id) : [...l.hidden, id]
   return { ...l, hidden }
+}
+
+export function toggleGroup(layout, cat) {
+  const l = parseLayout(layout)
+  const closed = l.closed.includes(cat) ? l.closed.filter((x) => x !== cat) : [...l.closed, cat]
+  return { ...l, closed }
+}
+
+export function isGroupClosed(layout, cat) {
+  return parseLayout(layout).closed.includes(cat)
 }
 
 export function isHidden(layout, id) {

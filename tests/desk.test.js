@@ -6,7 +6,7 @@ import {
 
 describe('desktop layout', () => {
   it('starts empty', () => {
-    expect(emptyLayout()).toEqual({ pos: {}, hidden: [] })
+    expect(emptyLayout()).toEqual({ pos: {}, hidden: [], closed: [] })
   })
 
   it('survives junk instead of throwing', () => {
@@ -59,5 +59,22 @@ describe('wallpaper', () => {
     expect(wallpaperCss({ kind: 'image', key: 'wp-1' }, 'blob:x')).toMatchObject({ backgroundImage: 'url("blob:x")', backgroundSize: 'cover' })
     expect(wallpaperCss({ kind: 'image', key: 'wp-1' }, '')).toBe(undefined)
     expect(wallpaperCss(null)).toBe(undefined)
+  })
+})
+
+describe('folded groups on a crowded desktop', () => {
+  it('remembers which groups are folded shut', async () => {
+    const { toggleGroup, parseLayout, emptyLayout } = await import('../src/desk.js')
+    const l = toggleGroup(emptyLayout(), 'tools')
+    expect(l.closed).toEqual(['tools'])
+    expect(parseLayout(JSON.stringify(l)).closed).toEqual(['tools'])
+    expect(toggleGroup(l, 'tools').closed).toEqual([])
+  })
+
+  it('reads an old layout that never had groups', async () => {
+    const { parseLayout } = await import('../src/desk.js')
+    const l = parseLayout('{"pos":{"notepad":{"x":10,"y":20}},"hidden":["links"]}')
+    expect(l.closed).toEqual([])
+    expect(l.pos.notepad).toEqual({ x: 10, y: 20 })
   })
 })

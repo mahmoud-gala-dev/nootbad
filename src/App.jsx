@@ -15,7 +15,7 @@ import {
   GridIcon, ClockIcon, WrenchIcon, DiffIcon, CalcIcon, PenIcon, TagIcon, PlayIcon, CopyIcon, ArrowUpIcon, SparkIcon,
 } from './icons.jsx'
 import DesktopPanel from './DesktopPanel.jsx'
-import { emptyLayout, parseLayout, withPos, resetPositions, toggleHidden, parseWallpaper, wallpaperCss } from './desk.js'
+import { emptyLayout, parseLayout, withPos, resetPositions, toggleHidden, toggleGroup, parseWallpaper, wallpaperCss } from './desk.js'
 import { toApp as externalToApp, normalizeUrl, titleFromUrl } from './external.js'
 import WindowFrame from './shell/WindowFrame.jsx'
 import DesktopIcons from './shell/DesktopIcons.jsx'
@@ -347,7 +347,7 @@ export default function App() {
   const freeApps = narrow ? [] : visibleApps.filter((a) => layout.pos[a.id]).map((a) => ({ ...a, pos: layout.pos[a.id] }))
   const gridApps = visibleApps.filter((a) => narrow || !layout.pos[a.id])
   const groups = CATS
-    .map(([cat, key]) => ({ cat, label: t(key), list: gridApps.filter((a) => a.cat === cat) }))
+    .map(([cat, key]) => ({ cat, label: t(key), list: gridApps.filter((a) => a.cat === cat), closed: layout.closed.includes(cat) }))
     .filter((g) => g.list.length)
 
   const openTile = (a) => (a.external ? window.open(a.url, '_blank', 'noopener,noreferrer') : openApp(a.id))
@@ -396,6 +396,7 @@ export default function App() {
           onMenu={tileMenu}
           onMove={(id, x, y) => changeLayout(withPos(layoutRef.current, id, x, y))}
           onOpenPanel={() => setDeskPanel(true)}
+          onToggleGroup={(cat) => changeLayout(toggleGroup(layoutRef.current, cat))}
           emptyText={lang === 'ar' ? 'كل البرامج مخفية — دوس هنا تظهرها تاني' : 'All apps are hidden — tap here to show them'}
         />
 

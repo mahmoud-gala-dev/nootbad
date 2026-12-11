@@ -12,63 +12,55 @@ import { dueNotes as pickDueNotes } from './reminders.js'
 import { maybeAutoBackup as maybeAutoGistBackup } from './autobackup.js'
 import {
   NotepadIcon, ScreenIcon, MicIcon, ImageIcon, LinkIcon, SettingsIcon, SearchIcon,
-  CloseIcon, MinIcon, MaxIcon, RestoreIcon, SunIcon, MoonIcon, GridIcon, LockGlyph, SparkIcon,
-  ClockIcon, WrenchIcon, DiffIcon, CalcIcon, PenIcon, TagIcon, PlayIcon,
+  GridIcon, ClockIcon, WrenchIcon, DiffIcon, CalcIcon, PenIcon, TagIcon, PlayIcon, CopyIcon, ArrowUpIcon, SparkIcon,
 } from './icons.jsx'
-import SnapAnnotate from './apps/SnapAnnotate.jsx'
-import DevBox from './apps/DevBox.jsx'
-import DiffTool from './apps/DiffTool.jsx'
-import Hours from './apps/Hours.jsx'
-import Notepad from './apps/Notepad.jsx'
-import ScreenRecorder from './apps/ScreenRecorder.jsx'
-import AudioRecorder from './apps/AudioRecorder.jsx'
-import ImageSaver from './apps/ImageSaver.jsx'
-import LinkSaver from './apps/LinkSaver.jsx'
-import Settings from './apps/Settings.jsx'
-import Search from './apps/Search.jsx'
-import AIConsole from './apps/AIConsole.jsx'
-import Prompts from './apps/Prompts.jsx'
-import Snippets from './apps/Snippets.jsx'
-import Dhikr from './apps/Dhikr.jsx'
-import Sessions from './apps/Sessions.jsx'
-import Brief from './apps/Brief.jsx'
-import BugReport from './apps/BugReport.jsx'
 import DesktopPanel from './DesktopPanel.jsx'
-import { emptyLayout, parseLayout, withPos, resetPositions, toggleHidden, clampPos, parseWallpaper, wallpaperCss } from './desk.js'
-import ExternalGlyph from './ExternalGlyph.jsx'
+import { emptyLayout, parseLayout, withPos, resetPositions, toggleHidden, parseWallpaper, wallpaperCss } from './desk.js'
 import { toApp as externalToApp, normalizeUrl, titleFromUrl } from './external.js'
-import Pricing from './apps/Pricing.jsx'
-import Focus from './apps/Focus.jsx'
-import Ask from './apps/Ask.jsx'
-import ErrorBank from './apps/ErrorBank.jsx'
-import Ideas from './apps/Ideas.jsx'
-import Projects from './apps/Projects.jsx'
+import WindowFrame from './shell/WindowFrame.jsx'
+import DesktopIcons from './shell/DesktopIcons.jsx'
+import StartMenu from './shell/StartMenu.jsx'
+import Taskbar from './shell/Taskbar.jsx'
+import Widget from './shell/Widget.jsx'
+import HelpOverlay from './shell/HelpOverlay.jsx'
+import ReminderBanner from './shell/ReminderBanner.jsx'
+import { openWindow, focusWindow, closeWindow, minimizeWindow, toggleMaximize, toggleShowDesktop, cycleTarget, geometryKey, nextZ } from './windows.js'
+
+// Every tool is its own chunk: opening the desktop no longer downloads the
+// code of thirty tools, only the one that is actually opened.
+const lazyApp = (load) => React.lazy(load)
 
 export const APPS = [
-  { id: 'search', cat: 'tools', nameKey: 'searchAll', Icon: SearchIcon, grad: 'g-search', w: 820, h: 600, C: Search },
-  { id: 'notepad', cat: 'daily', nameKey: 'notepad', Icon: NotepadIcon, grad: 'g-notepad', w: 980, h: 640, C: Notepad },
-  { id: 'screen', cat: 'media', nameKey: 'screen', Icon: ScreenIcon, grad: 'g-screen', w: 980, h: 640, C: ScreenRecorder },
-  { id: 'audio', cat: 'media', nameKey: 'audio', Icon: MicIcon, grad: 'g-audio', w: 880, h: 590, C: AudioRecorder },
-  { id: 'images', cat: 'media', nameKey: 'images', Icon: ImageIcon, grad: 'g-image', w: 940, h: 640, C: ImageSaver },
-  { id: 'links', cat: 'media', nameKey: 'links', Icon: LinkIcon, grad: 'g-link', w: 980, h: 640, C: LinkSaver },
-  { id: 'ai', cat: 'tools', nameKey: 'aiConsole', Icon: SparkIcon, grad: 'g-ai', w: 1000, h: 680, C: AIConsole },
-  { id: 'annotate', cat: 'media', nameKey: 'annotate', Icon: PenIcon, grad: 'g-annotate', w: 980, h: 700, C: SnapAnnotate },
-  { id: 'diff', cat: 'dev', nameKey: 'diffTool', Icon: DiffIcon, grad: 'g-diff', w: 1000, h: 700, C: DiffTool },
-  { id: 'devbox', cat: 'dev', nameKey: 'devbox', Icon: WrenchIcon, grad: 'g-dev', w: 960, h: 660, C: DevBox },
-  { id: 'hours', cat: 'daily', nameKey: 'hours', Icon: CalcIcon, grad: 'g-hours', w: 780, h: 620, C: Hours },
-  { id: 'pricing', cat: 'daily', nameKey: 'pricing', Icon: CalcIcon, grad: 'g-price', w: 860, h: 660, C: Pricing },
-  { id: 'focus', cat: 'daily', nameKey: 'focus', Icon: PlayIcon, grad: 'g-focus', w: 800, h: 700, C: Focus },
-  { id: 'brief', cat: 'daily', nameKey: 'brief', Icon: GridIcon, grad: 'g-brief', w: 780, h: 620, C: Brief },
-  { id: 'prompts', cat: 'dev', nameKey: 'prompts', Icon: SparkIcon, grad: 'g-prompt', w: 940, h: 620, C: Prompts },
-  { id: 'snippets', cat: 'dev', nameKey: 'snippets', Icon: NotepadIcon, grad: 'g-code', w: 940, h: 620, C: Snippets },
-  { id: 'bugreport', cat: 'dev', nameKey: 'bugReport', Icon: TagIcon, grad: 'g-bug', w: 900, h: 680, C: BugReport },
-  { id: 'ask', cat: 'dev', nameKey: 'ask', Icon: NotepadIcon, grad: 'g-ask', w: 940, h: 700, C: Ask },
-  { id: 'errors', cat: 'dev', nameKey: 'errorBank', Icon: WrenchIcon, grad: 'g-error', w: 900, h: 680, C: ErrorBank },
-  { id: 'ideas', cat: 'daily', nameKey: 'ideas', Icon: SparkIcon, grad: 'g-ideas', w: 820, h: 640, C: Ideas },
-  { id: 'projects', cat: 'daily', nameKey: 'projects', Icon: GridIcon, grad: 'g-projects', w: 940, h: 660, C: Projects },
-  { id: 'sessions', cat: 'daily', nameKey: 'sessions', Icon: ClockIcon, grad: 'g-session', w: 940, h: 620, C: Sessions },
-  { id: 'dhikr', cat: 'daily', nameKey: 'dhikr', Icon: MicIcon, grad: 'g-dhikr', w: 820, h: 580, C: Dhikr },
-  { id: 'settings', cat: 'tools', nameKey: 'settings', Icon: SettingsIcon, grad: 'g-settings', w: 760, h: 580, C: Settings },
+  { id: 'search', cat: 'tools', nameKey: 'searchAll', Icon: SearchIcon, grad: 'g-search', w: 820, h: 600, C: lazyApp(() => import('./apps/Search.jsx')) },
+  { id: 'notepad', cat: 'daily', nameKey: 'notepad', Icon: NotepadIcon, grad: 'g-notepad', w: 980, h: 640, C: lazyApp(() => import('./apps/Notepad.jsx')) },
+  { id: 'screen', cat: 'media', nameKey: 'screen', Icon: ScreenIcon, grad: 'g-screen', w: 980, h: 640, C: lazyApp(() => import('./apps/ScreenRecorder.jsx')) },
+  { id: 'audio', cat: 'media', nameKey: 'audio', Icon: MicIcon, grad: 'g-audio', w: 880, h: 590, C: lazyApp(() => import('./apps/AudioRecorder.jsx')) },
+  { id: 'images', cat: 'media', nameKey: 'images', Icon: ImageIcon, grad: 'g-image', w: 940, h: 640, C: lazyApp(() => import('./apps/ImageSaver.jsx')) },
+  { id: 'links', cat: 'media', nameKey: 'links', Icon: LinkIcon, grad: 'g-link', w: 980, h: 640, C: lazyApp(() => import('./apps/LinkSaver.jsx')) },
+  { id: 'ai', cat: 'tools', nameKey: 'aiConsole', Icon: SparkIcon, grad: 'g-ai', w: 1000, h: 680, C: lazyApp(() => import('./apps/AIConsole.jsx')) },
+  { id: 'annotate', cat: 'media', nameKey: 'annotate', Icon: PenIcon, grad: 'g-annotate', w: 980, h: 700, C: lazyApp(() => import('./apps/SnapAnnotate.jsx')) },
+  { id: 'diff', cat: 'dev', nameKey: 'diffTool', Icon: DiffIcon, grad: 'g-diff', w: 1000, h: 700, C: lazyApp(() => import('./apps/DiffTool.jsx')) },
+  { id: 'devbox', cat: 'dev', nameKey: 'devbox', Icon: WrenchIcon, grad: 'g-dev', w: 960, h: 660, C: lazyApp(() => import('./apps/DevBox.jsx')) },
+  { id: 'apiclient', cat: 'dev', nameKey: 'apiClient', Icon: ArrowUpIcon, grad: 'g-api', w: 1000, h: 700, C: lazyApp(() => import('./apps/ApiClient.jsx')) },
+  { id: 'sqlbox', cat: 'dev', nameKey: 'sqlBox', Icon: GridIcon, grad: 'g-sql', w: 1000, h: 700, C: lazyApp(() => import('./apps/SqlSandbox.jsx')) },
+  { id: 'tokenkit', cat: 'dev', nameKey: 'tokenKit', Icon: TagIcon, grad: 'g-token', w: 960, h: 700, C: lazyApp(() => import('./apps/TokenKit.jsx')) },
+  { id: 'hours', cat: 'daily', nameKey: 'hours', Icon: CalcIcon, grad: 'g-hours', w: 780, h: 620, C: lazyApp(() => import('./apps/Hours.jsx')) },
+  { id: 'pricing', cat: 'daily', nameKey: 'pricing', Icon: CalcIcon, grad: 'g-price', w: 860, h: 660, C: lazyApp(() => import('./apps/Pricing.jsx')) },
+  { id: 'focus', cat: 'daily', nameKey: 'focus', Icon: PlayIcon, grad: 'g-focus', w: 800, h: 700, C: lazyApp(() => import('./apps/Focus.jsx')) },
+  { id: 'brief', cat: 'daily', nameKey: 'brief', Icon: GridIcon, grad: 'g-brief', w: 780, h: 620, C: lazyApp(() => import('./apps/Brief.jsx')) },
+  { id: 'prompts', cat: 'dev', nameKey: 'prompts', Icon: SparkIcon, grad: 'g-prompt', w: 940, h: 620, C: lazyApp(() => import('./apps/Prompts.jsx')) },
+  { id: 'snippets', cat: 'dev', nameKey: 'snippets', Icon: NotepadIcon, grad: 'g-code', w: 940, h: 620, C: lazyApp(() => import('./apps/Snippets.jsx')) },
+  { id: 'bugreport', cat: 'dev', nameKey: 'bugReport', Icon: TagIcon, grad: 'g-bug', w: 900, h: 680, C: lazyApp(() => import('./apps/BugReport.jsx')) },
+  { id: 'ask', cat: 'dev', nameKey: 'ask', Icon: NotepadIcon, grad: 'g-ask', w: 940, h: 700, C: lazyApp(() => import('./apps/Ask.jsx')) },
+  { id: 'errors', cat: 'dev', nameKey: 'errorBank', Icon: WrenchIcon, grad: 'g-error', w: 900, h: 680, C: lazyApp(() => import('./apps/ErrorBank.jsx')) },
+  { id: 'ideas', cat: 'daily', nameKey: 'ideas', Icon: SparkIcon, grad: 'g-ideas', w: 820, h: 640, C: lazyApp(() => import('./apps/Ideas.jsx')) },
+  { id: 'projects', cat: 'daily', nameKey: 'projects', Icon: GridIcon, grad: 'g-projects', w: 940, h: 660, C: lazyApp(() => import('./apps/Projects.jsx')) },
+  { id: 'clipboard', cat: 'tools', nameKey: 'clipboard', Icon: CopyIcon, grad: 'g-clip', w: 900, h: 660, C: lazyApp(() => import('./apps/Clipboard.jsx')) },
+  { id: 'translator', cat: 'tools', nameKey: 'translator', Icon: NotepadIcon, grad: 'g-translate', w: 880, h: 660, C: lazyApp(() => import('./apps/Translator.jsx')) },
+  { id: 'passwordforge', cat: 'tools', nameKey: 'passwordForge', Icon: TagIcon, grad: 'g-pass', w: 820, h: 640, C: lazyApp(() => import('./apps/PasswordForge.jsx')) },
+  { id: 'sessions', cat: 'daily', nameKey: 'sessions', Icon: ClockIcon, grad: 'g-session', w: 940, h: 620, C: lazyApp(() => import('./apps/Sessions.jsx')) },
+  { id: 'dhikr', cat: 'daily', nameKey: 'dhikr', Icon: MicIcon, grad: 'g-dhikr', w: 820, h: 580, C: lazyApp(() => import('./apps/Dhikr.jsx')) },
+  { id: 'settings', cat: 'tools', nameKey: 'settings', Icon: SettingsIcon, grad: 'g-settings', w: 760, h: 580, C: lazyApp(() => import('./apps/Settings.jsx')) },
 ]
 
 const CATS = [['daily', 'grpDaily'], ['media', 'grpMedia'], ['dev', 'grpDev'], ['tools', 'grpTools'], ['ext', 'grpExt']]
@@ -76,11 +68,10 @@ const CATS = [['daily', 'grpDaily'], ['media', 'grpMedia'], ['dev', 'grpDev'], [
 const appById = (id) => APPS.find((a) => a.id === id)
 const getSetting = (key) => { try { const r = one('SELECT value FROM settings WHERE key = ?', [key]); return r ? r.value : '' } catch (e) { return '' } }
 const putSetting = (key, value) => { try { run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [key, value]) } catch (e) {} }
-const geomKey = (id) => 'nootbad.geom.' + id
 
 function loadGeom(app, wins) {
   try {
-    const g = JSON.parse(localStorage.getItem(geomKey(app.id)) || 'null')
+    const g = JSON.parse(localStorage.getItem(geometryKey(app.id)) || 'null')
     if (g && g.w > 300 && g.x > -g.w && g.x < window.innerWidth - 120 && g.y >= 0 && g.y < window.innerHeight - 80) return g
   } catch (e) {}
   const small = window.innerWidth < 780
@@ -101,64 +92,10 @@ function useClock() {
   return now
 }
 
-function WindowFrame({ win, app, onFocus, onClose, onMin, onMax, onGeom, t }) {
-  const [pos, setPos] = React.useState({ x: win.x, y: win.y, w: win.w, h: win.h })
-  const dragRef = React.useRef(null)
-
-  React.useEffect(() => { setPos({ x: win.x, y: win.y, w: win.w, h: win.h }) }, [win.x, win.y, win.w, win.h])
-
-  const onPointerDown = (e) => {
-    if (e.target.closest('button')) return
-    onFocus()
-    const base = { x: pos.x, y: pos.y }
-    const startX = e.clientX
-    const startY = e.clientY
-    dragRef.current = { startX, startY, base }
-    const move = (ev) => {
-      if (!dragRef.current) return
-      const dx = ev.clientX - startX
-      const dy = ev.clientY - startY
-      setPos((p) => ({
-        ...p,
-        x: Math.min(Math.max(-p.w + 160, base.x + dx), window.innerWidth - 160),
-        y: Math.min(Math.max(0, base.y + dy), window.innerHeight - 120),
-      }))
-    }
-    const up = () => {
-      dragRef.current = null
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      setPos((p) => { onGeom(p); return p })
-    }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-  }
-
-  const App = app.C
-  return (
-    <div className={'window' + (win.min ? ' minimized' : '') + (win.max ? ' maxed' : '')}
-      style={{ left: pos.x, top: pos.y, width: pos.w, height: pos.h, zIndex: win.z }} onPointerDown={onFocus}>
-      <div className="titlebar" onPointerDown={onPointerDown} onDoubleClick={() => onMax(win.id)}>
-        <div className={'tb-icon ' + app.grad}><app.Icon size={14} /></div>
-        <div className="tb-title">{t(app.nameKey)}</div>
-        <div className="tb-controls">
-          <button className="tb-btn" title={t('minimize')} onClick={() => onMin(win.id)}><MinIcon size={14} /></button>
-          <button className="tb-btn" title={win.max ? t('restore') : t('maximize')} onClick={() => onMax(win.id)}>
-            {win.max ? <RestoreIcon size={14} /> : <MaxIcon size={13} />}
-          </button>
-          <button className="tb-btn close" title={t('close')} onClick={() => onClose(win.id)}><CloseIcon size={13} /></button>
-        </div>
-      </div>
-      <div className="win-body"><App /></div>
-    </div>
-  )
-}
-
 export default function App() {
   const [theme, setTheme] = React.useState(() => localStorage.getItem('nootbad.theme') || 'dark')
   const [lang, setLang] = React.useState(() => localStorage.getItem('nootbad.lang') || 'ar')
   const [wins, setWins] = React.useState([])
-  const [zTop, setZTop] = React.useState(10)
   const [startOpen, setStartOpen] = React.useState(false)
   const [helpOpen, setHelpOpen] = React.useState(false)
   const [captureOpen, setCaptureOpen] = React.useState(false)
@@ -172,9 +109,6 @@ export default function App() {
   const [externals, setExternals] = React.useState([])
   const [drag, setDrag] = React.useState(null)
   const [narrow, setNarrow] = React.useState(() => typeof window !== 'undefined' && window.innerWidth < 780)
-  const wrapRef = React.useRef(null)
-  const layoutRef = React.useRef(layout)
-  layoutRef.current = layout
   const [stats, setStats] = React.useState({ notes: 0, media: 0, links: 0 })
   const [locked, setLocked] = React.useState(false)
   const lastActivity = React.useRef(Date.now())
@@ -184,6 +118,8 @@ export default function App() {
   const t = React.useMemo(() => makeT(lang), [lang])
   const winsRef = React.useRef(wins)
   winsRef.current = wins
+  const layoutRef = React.useRef(layout)
+  layoutRef.current = layout
 
   React.useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem('nootbad.theme', theme) }, [theme])
   React.useEffect(() => {
@@ -191,6 +127,7 @@ export default function App() {
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
     localStorage.setItem('nootbad.lang', lang)
   }, [lang])
+
   // desktop layout + background live in the settings table, so they ride along
   // in the backup
   React.useEffect(() => {
@@ -281,26 +218,20 @@ export default function App() {
   }, [wallpaper, changeWallpaper])
 
   const focusWin = React.useCallback((id) => {
-    setZTop((z) => z + 1)
-    setWins((ws) => ws.map((w) => (w.id === id ? { ...w, z: zTop + 1, min: false } : w)))
-  }, [zTop])
+    setWins((ws) => focusWindow(ws, id))
+  }, [])
 
   const openApp = React.useCallback((appId) => {
     setStartOpen(false)
     const app = appById(appId)
-    const existing = winsRef.current.find((w) => w.appId === appId)
-    if (existing) {
-      setWins((ws) => ws.map((w) => (w.id === existing.id ? { ...w, min: false, z: zTop + 1 } : w)))
-      setZTop((z) => z + 1)
-      return
-    }
-    const g = loadGeom(app, winsRef.current)
-    setZTop((z) => z + 1)
-    setWins((ws) => [...ws, {
+    if (!app) return
+    setWins((ws) => openWindow(ws, {
       id: 'w' + Date.now() + Math.random().toString(16).slice(2, 6),
-      appId, x: g.x, y: g.y, w: g.w, h: g.h, max: !!g.max, z: zTop + 1, min: false,
-    }])
-  }, [zTop])
+      appId,
+      geom: loadGeom(app, ws),
+      z: nextZ(ws),
+    }))
+  }, [])
 
   const openItem = React.useCallback((appId, item) => {
     setPending({ appId, item, ts: Date.now() })
@@ -308,26 +239,19 @@ export default function App() {
   }, [openApp])
   const clearPending = React.useCallback(() => setPending(null), [])
 
-  const closeWin = (id) => setWins((ws) => ws.filter((w) => w.id !== id))
-  const minWin = (id) => setWins((ws) => ws.map((w) => (w.id === id ? { ...w, min: true } : w)))
-  const maxWin = (id) => setWins((ws) => ws.map((w) => (w.id === id ? { ...w, max: !w.max, z: zTop + 1 } : w)))
+  const closeWin = (id) => setWins((ws) => closeWindow(ws, id))
+  const minWin = (id) => setWins((ws) => minimizeWindow(ws, id))
+  const maxWin = (id) => setWins((ws) => toggleMaximize(ws, id, nextZ(ws)))
   const saveGeom = (win) => {
     const app = appById(win.appId)
-    if (app) localStorage.setItem(geomKey(app.id), JSON.stringify({ x: Math.round(win.x), y: Math.round(win.y), w: Math.round(win.w), h: Math.round(win.h) }))
+    if (app) localStorage.setItem(geometryKey(app.id), JSON.stringify({ x: Math.round(win.x), y: Math.round(win.y), w: Math.round(win.w), h: Math.round(win.h) }))
   }
 
-  const showDesktop = React.useCallback(() => {
-    setWins((ws) => {
-      const allMin = ws.length > 0 && ws.every((w) => w.min)
-      return ws.map((w) => ({ ...w, min: !allMin }))
-    })
-  }, [])
+  const showDesktop = React.useCallback(() => setWins((ws) => toggleShowDesktop(ws)), [])
 
   const cycleWindows = React.useCallback(() => {
-    const ws = winsRef.current.filter((w) => !w.min)
-    if (ws.length < 2) return
-    const sorted = [...ws].sort((a, b) => a.z - b.z)
-    focusWin(sorted[0].id)
+    const target = cycleTarget(winsRef.current)
+    if (target) focusWin(target)
   }, [focusWin])
 
   // desktop shell bridge: quick captures taken from the global hotkey
@@ -346,8 +270,8 @@ export default function App() {
 
   // at most one automatic encrypted backup a day; silent when no token or vault is locked
   React.useEffect(() => {
-    const t = setTimeout(() => { maybeAutoGistBackup().catch(() => {}) }, 8000)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => { maybeAutoGistBackup().catch(() => {}) }, 8000)
+    return () => clearTimeout(timer)
   }, [])
 
   React.useEffect(() => {
@@ -420,59 +344,25 @@ export default function App() {
 
   const allApps = React.useMemo(() => [...APPS, ...externals.map(externalToApp)], [externals])
   const visibleApps = allApps.filter((a) => !layout.hidden.includes(a.id))
-  const freeApps = narrow ? [] : visibleApps.filter((a) => layout.pos[a.id])
+  const freeApps = narrow ? [] : visibleApps.filter((a) => layout.pos[a.id]).map((a) => ({ ...a, pos: layout.pos[a.id] }))
   const gridApps = visibleApps.filter((a) => narrow || !layout.pos[a.id])
+  const groups = CATS
+    .map(([cat, key]) => ({ cat, label: t(key), list: gridApps.filter((a) => a.cat === cat) }))
+    .filter((g) => g.list.length)
 
-  const startDrag = (e, a) => {
-    if (e.button !== 0) return
-    const wrap = wrapRef.current
-    if (!wrap) return
-    const rect = e.currentTarget.getBoundingClientRect()
-    const wrapRect = wrap.getBoundingClientRect()
-    const base = { x: rect.left - wrapRect.left + wrap.scrollLeft, y: rect.top - wrapRect.top + wrap.scrollTop }
-    const sx = e.clientX, sy = e.clientY
-    let moved = false
-    const move = (ev) => {
-      const dx = ev.clientX - sx, dy = ev.clientY - sy
-      if (!moved && Math.abs(dx) + Math.abs(dy) < 6) return
-      moved = true
-      setDrag({ id: a.id, dx, dy })
-    }
-    const up = (ev) => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      setDrag(null)
-      if (!moved) return
-      const p = clampPos(base.x + (ev.clientX - sx), base.y + (ev.clientY - sy), {
-        width: wrap.clientWidth, height: Math.max(wrap.clientHeight, wrap.scrollHeight), tileW: 104, tileH: 114,
-      })
-      changeLayout(withPos(layoutRef.current, a.id, p.x, p.y))
-    }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-  }
+  const openTile = (a) => (a.external ? window.open(a.url, '_blank', 'noopener,noreferrer') : openApp(a.id))
 
-  const renderTile = (a, style) => (
-    <button key={a.id}
-      className={'icon-tile' + (selected === a.id ? ' selected' : '') + (drag && drag.id === a.id ? ' dragging' : '')}
-      style={drag && drag.id === a.id ? { ...(style || {}), transform: 'translate(' + drag.dx + 'px, ' + drag.dy + 'px)', zIndex: 60 } : style}
-      onPointerDown={(e) => startDrag(e, a)}
-      onDoubleClick={() => (a.external ? window.open(a.url, '_blank', 'noopener,noreferrer') : openApp(a.id))}
-      onClick={(e) => { e.stopPropagation(); setSelected(a.id) }}
-      onContextMenu={(e) => {
-        e.stopPropagation()
-        openMenu(e, [
-          { label: lang === 'ar' ? 'افتح' : 'Open', onClick: () => (a.external ? window.open(a.url, '_blank', 'noopener,noreferrer') : openApp(a.id)) },
-          ...(a.external ? [{ label: lang === 'ar' ? 'امسح البرنامج الخارجي' : 'Remove external app', onClick: () => removeExternal(a.rowId) }] : []),
-          { label: lang === 'ar' ? 'إخفاء من سطح المكتب' : 'Hide from desktop', onClick: () => changeLayout(toggleHidden(layoutRef.current, a.id)) },
-          { sep: true },
-          { label: lang === 'ar' ? 'الخلفية والأيقونات' : 'Background & icons', onClick: () => setDeskPanel(true) },
-        ])
-      }}>
-      {a.external ? <ExternalGlyph app={a} /> : <span className={'icon-glyph ' + a.grad}><a.Icon size={27} /></span>}
-      <span className="icon-label">{a.external ? a.title : t(a.nameKey)}</span>
-    </button>
-  )
+  const tileMenu = (e, a) => openMenu(e, [
+    { label: lang === 'ar' ? 'افتح' : 'Open', onClick: () => openTile(a) },
+    ...(a.external ? [{ label: lang === 'ar' ? 'امسح البرنامج الخارجي' : 'Remove external app', onClick: () => removeExternal(a.rowId) }] : []),
+    { label: lang === 'ar' ? 'إخفاء من سطح المكتب' : 'Hide from desktop', onClick: () => changeLayout(toggleHidden(layoutRef.current, a.id)) },
+    { sep: true },
+    { label: lang === 'ar' ? 'الخلفية والأيقونات' : 'Background & icons', onClick: () => setDeskPanel(true) },
+  ])
+
+  const runningApps = APPS
+    .filter((a) => wins.some((w) => w.appId === a.id))
+    .map((a) => ({ ...a, winId: wins.find((w) => w.appId === a.id).id }))
 
   return (
     <AppCtx.Provider value={ctx}>
@@ -493,53 +383,28 @@ export default function App() {
             { label: lang === 'ar' ? (theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الغامق') : (theme === 'dark' ? 'Light mode' : 'Dark mode'), onClick: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
           ])
         }}>
-        <div className="icons-wrap" ref={wrapRef}>
-          {CATS.map(([cat, key]) => {
-            const list = gridApps.filter((a) => a.cat === cat)
-            if (!list.length) return null
-            return (
-              <React.Fragment key={cat}>
-                <div className="desk-group">{t(key)}</div>
-                {list.map((a) => renderTile(a))}
-              </React.Fragment>
-            )
-          })}
-          {freeApps.map((a) => renderTile(a, { position: 'absolute', left: layout.pos[a.id].x, top: layout.pos[a.id].y, margin: 0 }))}
-          {visibleApps.length === 0 && (
-            <div className="desk-group" style={{ cursor: 'pointer' }} onClick={() => setDeskPanel(true)}>
-              {lang === 'ar' ? 'كل البرامج مخفية — دوس هنا تظهرها تاني' : 'All apps are hidden — tap here to show them'}
-            </div>
-          )}
-        </div>
+        <DesktopIcons
+          groups={groups}
+          freeApps={freeApps}
+          lang={lang}
+          t={t}
+          selected={selected}
+          drag={drag}
+          setDrag={setDrag}
+          onSelect={setSelected}
+          onOpen={openTile}
+          onMenu={tileMenu}
+          onMove={(id, x, y) => changeLayout(withPos(layoutRef.current, id, x, y))}
+          onOpenPanel={() => setDeskPanel(true)}
+          emptyText={lang === 'ar' ? 'كل البرامج مخفية — دوس هنا تظهرها تاني' : 'All apps are hidden — tap here to show them'}
+        />
 
-        <div className="widget">
-          <div className="w-clock mono" dir="ltr">
-            {now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' })}
-          </div>
-          <div className="w-date">
-            {now.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' })}
-          </div>
-          <div className="w-sep" />
-          <div className="w-stats">
-            <div><b className="mono" dir="ltr">{stats.notes}</b><span>{t('notepad')}</span></div>
-            <div><b className="mono" dir="ltr">{stats.media}</b><span>{t('mediaShort')}</span></div>
-            <div><b className="mono" dir="ltr">{stats.links}</b><span>{t('linksShort')}</span></div>
-          </div>
-          <div className="w-hint">{lang === 'ar' ? 'دبل كليك على أي أيقونة تفتح البرنامج · Ctrl+K للبحث' : 'Double-click an icon · Ctrl+K to search'}</div>
-        </div>
+        <Widget now={now} lang={lang} stats={stats} t={t} />
 
         {dueNotes.length > 0 && (
-          <div className="rem-banner" onClick={(e) => e.stopPropagation()}>
-            <span className="rem-dot" />
-            <div className="grow" style={{ minWidth: 0 }}>
-              <b>{lang === 'ar' ? 'تذكير مستحق' : 'Due reminder'}</b>
-              <div className="small" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {dueNotes.map((n) => n.title || (lang === 'ar' ? 'ملاحظة بدون عنوان' : 'Untitled note')).join(' · ')}
-              </div>
-            </div>
-            <button className="btn sm" onClick={() => { openApp('notepad'); setSelected(null) }}>{lang === 'ar' ? 'افتح المفكرة' : 'Open notepad'}</button>
-            <button className="btn sm" onClick={() => { dueNotes.forEach((n) => run('UPDATE notes SET reminder_done = 1 WHERE id = ?', [n.id])); setDueNotes([]) }}>{lang === 'ar' ? 'تم' : 'Done'}</button>
-          </div>
+          <ReminderBanner notes={dueNotes} lang={lang}
+            onOpen={() => { openApp('notepad'); setSelected(null) }}
+            onDone={() => { dueNotes.forEach((n) => run('UPDATE notes SET reminder_done = 1 WHERE id = ?', [n.id])); setDueNotes([]) }} />
         )}
 
         {wins.map((w) => (
@@ -549,21 +414,9 @@ export default function App() {
         ))}
 
         {startOpen && (
-          <div className="start-menu" onClick={(e) => e.stopPropagation()}>
-            <h4>{t('apps')}</h4>
-            <div className="start-grid">
-              {allApps.map((a) => (
-                <button key={a.id} className="start-item" onClick={() => (a.external ? window.open(a.url, '_blank', 'noopener,noreferrer') : openApp(a.id))}>
-                  {a.external ? <ExternalGlyph app={a} size={20} /> : <span className={'icon-glyph ' + a.grad}><a.Icon size={20} /></span>}
-                  {a.external ? a.title : t(a.nameKey)}
-                </button>
-              ))}
-            </div>
-            <div className="start-foot">
-              <span>{t('tagline')}</span>
-              <span className="mono">SQLite · v1.1</span>
-            </div>
-          </div>
+          <StartMenu apps={allApps} t={t} lang={lang}
+            onOpen={openApp}
+            onOpenExternal={(a) => window.open(a.url, '_blank', 'noopener,noreferrer')} />
         )}
 
         <QuickCapture open={captureOpen} onClose={() => setCaptureOpen(false)} lang={lang} />
@@ -583,59 +436,12 @@ export default function App() {
           />
         )}
 
-        {helpOpen && (
-          <div className="help-overlay" onClick={() => setHelpOpen(false)}>
-            <div className="help-card" onClick={(e) => e.stopPropagation()}>
-              <div className="row" style={{ marginBottom: 10 }}>
-                <b className="grow">{lang === 'ar' ? 'اختصارات الكيبورد' : 'Keyboard shortcuts'}</b>
-                <button className="iconbtn" onClick={() => setHelpOpen(false)}><CloseIcon size={14} /></button>
-              </div>
-              {SHORTCUTS.map(([k, label]) => (
-                <div key={k} className="help-row"><kbd dir="ltr">{k}</kbd><span>{label}</span></div>
-              ))}
-            </div>
-          </div>
-        )}
+        {helpOpen && <HelpOverlay shortcuts={SHORTCUTS} lang={lang} onClose={() => setHelpOpen(false)} />}
 
-        <div className="taskbar" onClick={(e) => e.stopPropagation()}>
-          <div className="tb-tools">
-            <button className="chip-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title={theme === 'dark' ? t('light') : t('dark')}>
-              {theme === 'dark' ? <SunIcon size={14} /> : <MoonIcon size={14} />}
-              <span>{theme === 'dark' ? t('light') : t('dark')}</span>
-            </button>
-            <button className="chip-btn" onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} title={t('language')}>
-              <GridIcon size={14} /><span>{lang === 'ar' ? 'EN' : 'ع'}</span>
-            </button>
-            {hasPassword() && (
-              <button className="chip-btn" onClick={() => setLocked(true)} title={lang === 'ar' ? 'اقفل البرنامج' : 'Lock'}>
-                <LockGlyph size={14} />
-              </button>
-            )}
-            <button className="chip-btn" onClick={() => setHelpOpen(true)} title="F1">?</button>
-          </div>
-          <div className="tb-group">
-            <button className="start-btn" title={t('start')} onClick={() => setStartOpen((v) => !v)}>
-              <span className="sq">N</span>
-            </button>
-            <button className="tb-app" title={t('searchAll')} onClick={() => openApp('search')}>
-              <span className="sq g-search"><SearchIcon size={15} /></span>
-              {wins.some((w) => w.appId === 'search') && <span className="dot" />}
-            </button>
-            {APPS.filter((a) => a.id !== 'search' && wins.some((w) => w.appId === a.id)).map((a) => {
-              const w = wins.find((x) => x.appId === a.id)
-              return (
-                <button key={a.id} className="tb-app" title={t(a.nameKey)} onClick={() => focusWin(w.id)}>
-                  <span className={'sq ' + a.grad}><a.Icon size={15} /></span>
-                  <span className="dot" />
-                </button>
-              )
-            })}
-          </div>
-          <div className="tb-clock">
-            <b className="mono" dir="ltr">{now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' })}</b>
-            <span className="mono" dir="ltr">{now.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Africa/Cairo' })}</span>
-          </div>
-        </div>
+        <Taskbar t={t} lang={lang} theme={theme} setTheme={setTheme} setLang={setLang}
+          hasPassword={hasPassword()} onLock={() => setLocked(true)} onHelp={() => setHelpOpen(true)}
+          onStart={() => setStartOpen((v) => !v)} openApps={runningApps} onFocusWin={focusWin}
+          onOpenSearch={() => openApp('search')} now={now} />
       </div>
     </AppCtx.Provider>
   )

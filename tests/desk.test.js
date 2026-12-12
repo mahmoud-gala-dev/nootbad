@@ -98,3 +98,37 @@ describe('box order', () => {
     expect(withOrder(l, 'a', 'a').order).toEqual(l.order)
   })
 })
+
+describe('moving a box one step', () => {
+  it('moves earlier and later and stops at the ends', async () => {
+    const { moveBy, emptyLayout } = await import('../src/desk.js')
+    const ids = ['a', 'b', 'c']
+    let l = moveBy(emptyLayout(), 'b', -1, ids)
+    expect(l.order).toEqual(['b', 'a', 'c'])
+    l = moveBy(l, 'b', 1, ids)
+    expect(l.order).toEqual(['a', 'b', 'c'])
+    expect(moveBy(l, 'a', -1, ids).order).toEqual(['a', 'b', 'c'])
+    expect(moveBy(l, 'c', 1, ids).order).toEqual(['a', 'b', 'c'])
+  })
+})
+
+describe('bad input never corrupts the order', () => {
+  it('ignores anything that is not an id', async () => {
+    const { withOrder, emptyLayout, moveBy } = await import('../src/desk.js')
+    const l = emptyLayout()
+    expect(withOrder(l, { id: 'notepad' }, 'diff').order).toEqual([])
+    expect(withOrder(l, 'notepad', undefined).order).toEqual([])
+    expect(moveBy(l, { id: 'x' }, 1, ['a', 'b']).order).toEqual([])
+    expect(withOrder(l, 'a', 'b').order).toEqual(['a', 'b'])
+  })
+})
+
+describe('the rest of the grid never jumps', () => {
+  it('keeps every other box where it was when one box is dragged', async () => {
+    const { withOrder, applyOrder, emptyLayout } = await import('../src/desk.js')
+    const ids = ['a', 'b', 'c', 'd', 'e']
+    const l = withOrder(emptyLayout(), 'a', 'c', ids)
+    expect(l.order).toEqual(['b', 'c', 'a', 'd', 'e'])
+    expect(applyOrder(ids.map((id) => ({ id })), l.order).map((x) => x.id)).toEqual(['b', 'c', 'a', 'd', 'e'])
+  })
+})

@@ -15,7 +15,7 @@ import {
   GridIcon, ClockIcon, WrenchIcon, DiffIcon, CalcIcon, PenIcon, TagIcon, PlayIcon, CopyIcon, ArrowUpIcon, SparkIcon,
 } from './icons.jsx'
 import DesktopPanel from './DesktopPanel.jsx'
-import { emptyLayout, parseLayout, withOrder, applyOrder, resetPositions, toggleHidden, parseWallpaper, wallpaperCss } from './desk.js'
+import { emptyLayout, parseLayout, withOrder, applyOrder, moveBy, resetPositions, toggleHidden, parseWallpaper, wallpaperCss } from './desk.js'
 import { toApp as externalToApp, normalizeUrl, titleFromUrl } from './external.js'
 import WindowFrame from './shell/WindowFrame.jsx'
 import DesktopIcons from './shell/DesktopIcons.jsx'
@@ -354,13 +354,15 @@ export default function App() {
 
   const allApps = React.useMemo(() => [...APPS, ...externals.map(externalToApp)], [externals])
   const visibleApps = applyOrder(allApps.filter((a) => !layout.hidden.includes(a.id)), layout.order)
-  const reorder = (from, to) => changeLayout(withOrder(layoutRef.current, from, to))
+  const reorder = (from, to) => changeLayout(withOrder(layoutRef.current, from, to, visibleApps.map((a) => a.id)))
 
   const openTile = (a) => (a.external ? window.open(a.url, '_blank', 'noopener,noreferrer') : openApp(a.id))
 
   const tileMenu = (e, a) => openMenu(e, [
     { label: lang === 'ar' ? 'افتح' : 'Open', onClick: () => openTile(a) },
     ...(a.external ? [{ label: lang === 'ar' ? 'امسح البرنامج الخارجي' : 'Remove external app', onClick: () => removeExternal(a.rowId) }] : []),
+    { label: lang === 'ar' ? 'قدّم مكانه' : 'Move earlier', onClick: () => changeLayout(moveBy(layoutRef.current, a.id, -1, visibleApps.map((x) => x.id))) },
+    { label: lang === 'ar' ? 'أخّر مكانه' : 'Move later', onClick: () => changeLayout(moveBy(layoutRef.current, a.id, 1, visibleApps.map((x) => x.id))) },
     { label: lang === 'ar' ? 'إخفاء من سطح المكتب' : 'Hide from desktop', onClick: () => changeLayout(toggleHidden(layoutRef.current, a.id)) },
     { sep: true },
     { label: lang === 'ar' ? 'الخلفية والأيقونات' : 'Background & icons', onClick: () => setDeskPanel(true) },

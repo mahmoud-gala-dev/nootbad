@@ -668,8 +668,26 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
   margin: 0;
 }
 .icon-grid .icon-tile:hover { border-color: rgba(96, 165, 250, .5); background: rgba(96, 165, 250, .1); }
-.icon-grid .icon-tile.dragging { opacity: .45; }
-.icon-grid .icon-tile.over { outline: 2px dashed var(--focus); outline-offset: 2px; }
+.icon-grid .icon-tile.dragging, .start-item.dragging {
+  cursor: grabbing;
+  box-shadow: 0 16px 32px rgba(0, 0, 0, .45);
+  opacity: .96;
+  transition: none;
+  position: relative;
+}
+.icon-grid .icon-tile.drop-target, .start-item.drop-target {
+  outline: 2px dashed var(--focus);
+  outline-offset: 2px;
+  background: rgba(96, 165, 250, .14);
+}
+/* a drag must never turn into a text selection or a page scroll */
+.icon-grid .icon-tile, .start-item {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
 .start-grid { grid-template-columns: repeat(auto-fill, 108px); gap: 10px; }
 .start-item {
   border: 1px solid var(--border);

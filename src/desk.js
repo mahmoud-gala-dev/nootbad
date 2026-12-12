@@ -56,15 +56,33 @@ export function toggleHidden(layout, id) {
 
 // Drag one box onto another: the dragged one takes that slot and everything
 // between them shifts, so no box ever lands on top of another.
-export function withOrder(layout, fromId, toId) {
+export function withOrder(layout, fromId, toId, allIds = []) {
   const l = parseLayout(layout)
+  if (typeof fromId !== 'string' || typeof toId !== 'string') return l
   if (!fromId || !toId || fromId === toId) return l
-  const order = l.order.length ? [...l.order] : []
+  // start from the whole grid, not just the two boxes being dragged, so the
+  // rest of the boxes never jump when the first drag happens
+  const order = l.order.length ? [...l.order] : [...(allIds || [])]
+  for (const id of allIds || []) if (!order.includes(id)) order.push(id)
   if (!order.includes(fromId)) order.push(fromId)
   if (!order.includes(toId)) order.push(toId)
+  const target = order.indexOf(toId)
   order.splice(order.indexOf(fromId), 1)
-  const to = order.indexOf(toId)
-  order.splice(to < 0 ? order.length : to, 0, fromId)
+  order.splice(Math.max(0, Math.min(order.length, target)), 0, fromId)
+  return { ...l, order }
+}
+
+// Move a box one slot earlier or later, for the menu and the keyboard.
+export function moveBy(layout, id, delta, allIds = []) {
+  const l = parseLayout(layout)
+  if (typeof id !== 'string') return l
+  const order = l.order.length ? [...l.order] : [...allIds]
+  if (!order.includes(id)) order.push(id)
+  const from = order.indexOf(id)
+  const to = Math.max(0, Math.min(order.length - 1, from + delta))
+  if (to === from) return l
+  order.splice(from, 1)
+  order.splice(to, 0, id)
   return { ...l, order }
 }
 

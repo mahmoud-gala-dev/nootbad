@@ -1,7 +1,7 @@
 import React from 'react'
 import { SunIcon, MoonIcon, GridIcon, LockGlyph, SearchIcon } from '../icons.jsx'
 
-export default function Taskbar({ t, lang, theme, setTheme, setLang, hasPassword, onLock, onHelp, onStart, openApps, onFocusWin, onOpenSearch, now }) {
+export default function Taskbar({ t, lang, theme, setTheme, setLang, hasPassword, onLock, onHelp, onStart, openApps, onFocusWin, onToggleApp, onOpenSearch, now }) {
   return (
     <div className="taskbar" onClick={(e) => e.stopPropagation()}>
       <div className="tb-tools">
@@ -27,12 +27,19 @@ export default function Taskbar({ t, lang, theme, setTheme, setLang, hasPassword
         <button className="tb-app" title={t('searchAll')} aria-label={t('searchAll')} onClick={onOpenSearch}>
           <span className="sq g-search"><SearchIcon size={15} /></span>
         </button>
-        {openApps.map((a) => (
-          <button key={a.id} className="tb-app" title={t(a.nameKey)} aria-label={t(a.nameKey)} onClick={() => onFocusWin(a.winId)}>
-            <span className={'sq ' + a.grad}><a.Icon size={15} /></span>
-            <span className="dot" />
-          </button>
-        ))}
+        {openApps.map((a) => {
+          const label = t(a.nameKey)
+          const state = a.minimized ? (lang === 'ar' ? 'مصغّرة' : 'minimized') : a.focused ? (lang === 'ar' ? 'مفتوحة' : 'active') : (lang === 'ar' ? 'شغّالة' : 'running')
+          return (
+            <button key={a.id}
+              className={'tb-app' + (a.focused ? ' focused' : '') + (a.minimized ? ' minimized' : '')}
+              title={label + ' — ' + state} aria-label={label + ' — ' + state} aria-pressed={a.focused}
+              onClick={() => onToggleApp(a.winId)}>
+              <span className={'sq ' + a.grad}><a.Icon size={15} /></span>
+              <span className="dot" />
+            </button>
+          )
+        })}
       </div>
       <div className="tb-clock">
         <b className="mono" dir="ltr">{now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' })}</b>

@@ -369,9 +369,28 @@ export default function App() {
     { label: lang === 'ar' ? 'الخلفية والأيقونات' : 'Background & icons', onClick: () => setDeskPanel(true) },
   ])
 
+  const visibleWins = wins.filter((w) => !w.min)
+  const topWin = visibleWins.reduce((top, w) => (!top || w.z > top.z ? w : top), null)
   const runningApps = APPS
     .filter((a) => wins.some((w) => w.appId === a.id))
-    .map((a) => ({ ...a, winId: wins.find((w) => w.appId === a.id).id }))
+    .map((a) => {
+      const win = wins.find((w) => w.appId === a.id)
+      return { ...a, winId: win.id, minimized: !!win.min, focused: !!topWin && topWin.id === win.id }
+    })
+
+  // Windows behaviour: a click on the taskbar button of the window in front
+  // minimizes it; a click on any other (including a minimized one) brings it
+  // back exactly where it was.
+  const toggleApp = (winId) => {
+    setWins((ws) => {
+      const win = ws.find((w) => w.id === winId)
+      if (!win) return ws
+      const visible = ws.filter((w) => !w.min)
+      const top = visible.reduce((t, w) => (!t || w.z > t.z ? w : t), null)
+      if (!win.min && top && top.id === win.id) return minimizeWindow(ws, winId)
+      return focusWindow(ws, winId)
+    })
+  }
 
   return (
     <AppCtx.Provider value={ctx}>
@@ -450,7 +469,7 @@ export default function App() {
 
         <Taskbar t={t} lang={lang} theme={theme} setTheme={setTheme} setLang={setLang}
           hasPassword={hasPassword()} onLock={() => setLocked(true)} onHelp={() => setHelpOpen(true)}
-          onStart={() => setStartOpen((v) => !v)} openApps={runningApps} onFocusWin={focusWin}
+          onStart={() => setStartOpen((v) => !v)} openApps={runningApps} onFocusWin={focusWin} onToggleApp={toggleApp}
           onOpenSearch={() => openApp('search')} now={now} />
       </div>
     </AppCtx.Provider>

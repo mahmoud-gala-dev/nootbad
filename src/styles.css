@@ -143,7 +143,29 @@ html[data-theme='light'] .icon-label { text-shadow: 0 1px 3px rgba(255,255,255,.
 .window { position: absolute; display: flex; flex-direction: column; min-width: 420px; min-height: 300px;
   background: var(--surface); backdrop-filter: blur(24px) saturate(140%);
   border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
-.window.minimized { display: none; }
+.window { transition: opacity .16s ease, transform .16s ease; }
+/* minimizing does not destroy the window: it shrinks toward the taskbar and
+   waits there, with its content and geometry kept */
+.window.minimized {
+  opacity: 0;
+  transform: scale(.9) translateY(22px);
+  pointer-events: none;
+  visibility: hidden;
+  transition: opacity .16s ease, transform .16s ease, visibility 0s linear .16s;
+}
+.tb-app.focused { background: rgba(96, 165, 250, .16); }
+.tb-app.focused::after {
+  content: '';
+  position: absolute;
+  inset-inline: 8px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.tb-app.minimized { opacity: .6; }
+.tb-app.minimized .dot { background: transparent; border: 1px solid var(--muted); }
+.tb-app.minimized:hover { opacity: 1; }
 .window.maxed { inset: 10px 10px calc(var(--tb-h) + 12px) 10px !important; width: auto !important; height: auto !important; }
 .titlebar { height: 40px; flex: 0 0 40px; display: flex; align-items: center; gap: 8px;
   padding: 0 6px 0 12px; background: var(--surface-2); border-bottom: 1px solid var(--border);

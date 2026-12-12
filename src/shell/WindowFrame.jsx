@@ -62,7 +62,7 @@ export default function WindowFrame({ win, app, t, onFocus, onClose, onMin, onMa
         <div className={'tb-icon ' + app.grad}><app.Icon size={14} /></div>
         <div className="tb-title">{t(app.nameKey)}</div>
         <div className="tb-controls">
-          <button className="tb-btn" title={t('minimize')} aria-label={t('minimize')} onClick={() => onMin(win.id)}><MinIcon size={14} /></button>
+          <button className="tb-btn" title={t('minimize') + ' إلى الشريط'} aria-label={t('minimize') + ' إلى الشريط'} onClick={() => onMin(win.id)}><MinIcon size={14} /></button>
           <button className="tb-btn" title={win.max ? t('restore') : t('maximize')} aria-label={win.max ? t('restore') : t('maximize')} onClick={() => onMax(win.id)}>
             {win.max ? <RestoreIcon size={14} /> : <MaxIcon size={13} />}
           </button>

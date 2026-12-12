@@ -13,7 +13,7 @@ export const GRADIENTS = {
 export const SOLIDS = ['#0b1224', '#101826', '#161616', '#1d2a35', '#2b2136', '#12312a', '#f4f1ea', '#e9eef5']
 
 export function emptyLayout() {
-  return { pos: {}, hidden: [], closed: [], order: [] }
+  return { pos: {}, hidden: [], closed: [], order: [], cells: {} }
 }
 
 export function parseLayout(raw) {
@@ -28,7 +28,15 @@ export function parseLayout(raw) {
     const closed = Array.isArray(v.closed) ? v.closed.filter((x) => typeof x === 'string') : []
     // the order the boxes sit in on the desktop and in the start menu
     const order = Array.isArray(v.order) ? v.order.filter((x) => typeof x === 'string') : []
-    return { pos, hidden: [...new Set(hidden)], closed: [...new Set(closed)], order: [...new Set(order)] }
+    // free placement: the cell each box sits in on the desktop grid
+    const cells = {}
+    for (const [id, p] of Object.entries(v.cells || {})) {
+      if (!p) continue
+      const c = Number(p.c)
+      const r = Number(p.r)
+      if (Number.isFinite(c) && Number.isFinite(r) && c >= 0 && r >= 0) cells[id] = { c: Math.round(c), r: Math.round(r) }
+    }
+    return { pos, hidden: [...new Set(hidden)], closed: [...new Set(closed)], order: [...new Set(order)], cells }
   } catch (e) {
     return emptyLayout()
   }
@@ -70,6 +78,26 @@ export function withOrder(layout, fromId, toId, allIds = []) {
   order.splice(order.indexOf(fromId), 1)
   order.splice(Math.max(0, Math.min(order.length, target)), 0, fromId)
   return { ...l, order }
+}
+
+// Store a whole grid placement at once, so the boxes that did not move keep the
+// cells they were already showing.
+export function withCells(layout, cells) {
+  const l = parseLayout(layout)
+  const next = {}
+  for (const [id, p] of Object.entries(cells || {})) {
+    const c = Number(p && p.c)
+    const r = Number(p && p.r)
+    if (Number.isFinite(c) && Number.isFinite(r) && c >= 0 && r >= 0) next[id] = { c: Math.round(c), r: Math.round(r) }
+  }
+  return { ...l, cells: next }
+}
+
+// Put a box in a cell of the free grid.
+export function withCell(layout, id, c, r) {
+  const l = parseLayout(layout)
+  if (typeof id !== 'string' || !Number.isFinite(Number(c)) || !Number.isFinite(Number(r))) return l
+  return { ...l, cells: { ...l.cells, [id]: { c: Math.max(0, Math.round(Number(c))), r: Math.max(0, Math.round(Number(r))) } } }
 }
 
 // Move a box one slot earlier or later, for the menu and the keyboard.

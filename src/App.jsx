@@ -15,7 +15,7 @@ import {
   GridIcon, ClockIcon, WrenchIcon, DiffIcon, CalcIcon, PenIcon, TagIcon, PlayIcon, CopyIcon, ArrowUpIcon, SparkIcon,
 } from './icons.jsx'
 import DesktopPanel from './DesktopPanel.jsx'
-import { emptyLayout, parseLayout, withOrder, applyOrder, moveBy, resetPositions, toggleHidden, parseWallpaper, wallpaperCss } from './desk.js'
+import { emptyLayout, parseLayout, withOrder, applyOrder, moveBy, withCell, withCells, resetPositions, toggleHidden, parseWallpaper, wallpaperCss } from './desk.js'
 import { toApp as externalToApp, normalizeUrl, titleFromUrl } from './external.js'
 import WindowFrame from './shell/WindowFrame.jsx'
 import DesktopIcons from './shell/DesktopIcons.jsx'
@@ -355,14 +355,15 @@ export default function App() {
   const allApps = React.useMemo(() => [...APPS, ...externals.map(externalToApp)], [externals])
   const visibleApps = applyOrder(allApps.filter((a) => !layout.hidden.includes(a.id)), layout.order)
   const reorder = (from, to) => changeLayout(withOrder(layoutRef.current, from, to, visibleApps.map((a) => a.id)))
+  const place = (cells) => changeLayout(withCells(layoutRef.current, cells))
+  const tidy = () => changeLayout({ ...parseLayout(layoutRef.current), cells: {}, pos: {} })
 
   const openTile = (a) => (a.external ? window.open(a.url, '_blank', 'noopener,noreferrer') : openApp(a.id))
 
   const tileMenu = (e, a) => openMenu(e, [
     { label: lang === 'ar' ? 'افتح' : 'Open', onClick: () => openTile(a) },
     ...(a.external ? [{ label: lang === 'ar' ? 'امسح البرنامج الخارجي' : 'Remove external app', onClick: () => removeExternal(a.rowId) }] : []),
-    { label: lang === 'ar' ? 'قدّم مكانه' : 'Move earlier', onClick: () => changeLayout(moveBy(layoutRef.current, a.id, -1, visibleApps.map((x) => x.id))) },
-    { label: lang === 'ar' ? 'أخّر مكانه' : 'Move later', onClick: () => changeLayout(moveBy(layoutRef.current, a.id, 1, visibleApps.map((x) => x.id))) },
+    { label: lang === 'ar' ? 'لمّ الأيقونات' : 'Tidy the icons', onClick: tidy },
     { label: lang === 'ar' ? 'إخفاء من سطح المكتب' : 'Hide from desktop', onClick: () => changeLayout(toggleHidden(layoutRef.current, a.id)) },
     { sep: true },
     { label: lang === 'ar' ? 'الخلفية والأيقونات' : 'Background & icons', onClick: () => setDeskPanel(true) },
@@ -383,7 +384,7 @@ export default function App() {
             { sep: true },
             { label: lang === 'ar' ? 'الخلفية' : 'Background', onClick: () => setDeskPanel(true) },
             { label: lang === 'ar' ? 'البرامج والأيقونات' : 'Apps & icons', onClick: () => setDeskPanel(true) },
-            { label: lang === 'ar' ? 'رتّب الأيقونات تلقائي' : 'Auto arrange icons', onClick: () => changeLayout(resetPositions(layoutRef.current)) },
+            { label: lang === 'ar' ? 'لمّ الأيقونات' : 'Tidy the icons', onClick: tidy },
             { sep: true },
             { label: lang === 'ar' ? 'إظهار سطح المكتب' : 'Show desktop', kbd: 'Ctrl+D', onClick: showDesktop },
             { label: lang === 'ar' ? 'قائمة الاختصارات' : 'Shortcuts', kbd: 'F1', onClick: () => setHelpOpen(true) },
@@ -393,6 +394,8 @@ export default function App() {
         }}>
         <DesktopIcons
           apps={visibleApps}
+          cells={layout.cells}
+          onPlace={place}
           lang={lang}
           t={t}
           selected={selected}

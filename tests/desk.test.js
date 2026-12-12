@@ -132,3 +132,12 @@ describe('the rest of the grid never jumps', () => {
     expect(applyOrder(ids.map((id) => ({ id })), l.order).map((x) => x.id)).toEqual(['b', 'c', 'a', 'd', 'e'])
   })
 })
+
+describe('free cells', () => {
+  it('saves a whole placement and ignores junk', async () => {
+    const { withCells, parseLayout, emptyLayout } = await import('../src/desk.js')
+    const l = withCells(emptyLayout(), { a: { c: 2, r: 1 }, b: { c: -1, r: 0 }, c: { c: 'x' } })
+    expect(l.cells).toEqual({ a: { c: 2, r: 1 } })
+    expect(parseLayout(JSON.stringify(l)).cells).toEqual({ a: { c: 2, r: 1 } })
+  })
+})

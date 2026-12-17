@@ -4,6 +4,7 @@ import { all, run, nowISO } from '../db.js'
 import { PROVIDERS, SUGGESTED, LEGACY_MODELS, byPid, pingProvider, listModels, resolvedBase } from '../providers.js'
 import { SparkIcon, RefreshIcon, CheckIcon, CloseIcon, TrashIcon, ExternalIcon, ArrowUpIcon, ArrowDownIcon, PlusIcon, ClockIcon, LockGlyph } from '../icons.jsx'
 import { vaultExists, vaultUnlocked, createVault, unlockVault, lockVault, encryptText, isEncrypted } from '../vault.js'
+import Checkbox from '../components/Checkbox.jsx'
 
 const mask = (k) => (!k ? '' : k.length <= 8 ? '••••' + k.slice(-2) : k.slice(0, 4) + '••••••' + k.slice(-4))
 
@@ -281,10 +282,12 @@ export default function AIConsole() {
                     <button className="iconbtn" title={ar ? 'أخّر في الاحتياط' : 'move down'} onClick={() => move(def.pid, 1)}><ArrowDownIcon size={13} /></button>
                   </>
                 )}
-                <label className="small" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <input type="checkbox" aria-label={ar ? 'مزوّد مفعّل' : 'provider enabled'} checked={!!r.enabled} onChange={(e) => patch(def.pid, { enabled: e.target.checked ? 1 : 0 })} />
-                  {ar ? 'في سلسلة الاحتياط' : 'in fallback chain'}
-                </label>
+                <Checkbox
+                  checked={!!r.enabled}
+                  onChange={(on) => patch(def.pid, { enabled: on ? 1 : 0 })}
+                  ariaLabel={ar ? 'مزوّد مفعّل' : 'provider enabled'}
+                  label={ar ? 'في سلسلة الاحتياط' : 'in fallback chain'}
+                />
               </div>
 
               {m && (

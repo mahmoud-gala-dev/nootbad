@@ -726,3 +726,62 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
   z-index: 5;
 }
 .widget { z-index: 40; }
+
+/* One checkbox for the whole app: a 24px box with a real hit area, the label row
+   clickable, an accent fill and a tick when on, a ring on keyboard focus, and a
+   dimmed row when off. The native input keeps the semantics and is only hidden. */
+.cb {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 3px 4px;
+  margin-inline-start: -4px;
+  border-radius: 9px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.cb:hover .cb-box { border-color: var(--accent); }
+.cb:active .cb-box { transform: scale(0.94); }
+.cb-input {
+  position: absolute;
+  inset-inline-start: 4px;
+  top: 50%;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  transform: translateY(-50%);
+  opacity: 0;
+  pointer-events: none;
+}
+.cb-box {
+  position: relative;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 1.6px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--surface-2);
+  color: transparent;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+}
+.cb-box svg { opacity: 0; transform: scale(0.6); transition: opacity 0.12s ease, transform 0.12s ease; }
+.cb.is-on .cb-box { background: var(--accent); border-color: var(--accent); color: #fff; }
+.cb.is-on .cb-box svg { opacity: 1; transform: scale(1); }
+.cb-label { font-size: 13.5px; line-height: 1.55; color: var(--text); transition: color 0.15s ease; }
+.cb.is-on .cb-label { color: var(--muted); }
+.cb-input:focus-visible ~ .cb-box { box-shadow: 0 0 0 3px rgba(79, 140, 255, 0.38); border-color: var(--accent); }
+.cb-input:focus-visible ~ .cb-label { color: var(--text); }
+.cb.is-off { opacity: 0.45; cursor: not-allowed; }
+.cb.is-off .cb-box { border-style: dashed; }
+
+/* The same box inside a note's Markdown preview, where the row is plain HTML. */
+.md-view .md-task { display: flex; margin: 4px 0; align-items: flex-start; }
+.md-view .md-task .cb-box { margin-top: 1px; }
+.md-view .md-task .cb-label { white-space: pre-wrap; }
+.md-view .md-task:focus-visible { outline: none; }
+.md-view .md-task:focus-visible .cb-box { box-shadow: 0 0 0 3px rgba(79, 140, 255, 0.38); border-color: var(--accent); }

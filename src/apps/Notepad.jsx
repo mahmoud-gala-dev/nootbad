@@ -1,7 +1,7 @@
 import React from 'react'
 import { useApp } from '../ctx.jsx'
 import { all, one, run, nowISO } from '../db.js'
-import { renderMarkdown } from '../md.js'
+import { renderMarkdown, toggleTaskLine } from '../md.js'
 import { fmtShort, fmtTime } from '../fmt.js'
 import { useContextMenu } from '../ctxmenu.jsx'
 import { saveRevision, listRevisions, restoreRevision } from '../revisions.js'
@@ -100,6 +100,22 @@ export default function Notepad() {
     run('UPDATE notes SET reminder_at = ?, reminder_done = 0 WHERE id = ?', [iso, activeId])
     setDraft((d) => ({ ...d, reminder_at: iso }))
     refresh()
+  }
+
+  // A checkbox in the preview edits the note itself: the bracket on that line
+  // flips, and the normal autosave writes it. Nothing else in the note changes.
+  const togglePreviewTask = (target) => {
+    const el = target && target.closest ? target.closest('[data-task-line]') : null
+    if (!el) return false
+    const line = Number(el.getAttribute('data-task-line'))
+    if (!Number.isInteger(line)) return false
+    setDraft((d) => ({ ...d, body: toggleTaskLine(d.body, line) }))
+    return true
+  }
+  const onPreviewClick = (e) => { togglePreviewTask(e.target) }
+  const onPreviewKey = (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return
+    if (togglePreviewTask(e.target)) e.preventDefault()
   }
 
   const createNote = () => {
@@ -286,7 +302,7 @@ export default function Notepad() {
             )}
 
             {preview
-              ? <div className="md-view scroll" dangerouslySetInnerHTML={{ __html: renderMarkdown(draft.body) }} />
+              ? <div className="md-view scroll" onClick={onPreviewClick} onKeyDown={onPreviewKey} dangerouslySetInnerHTML={{ __html: renderMarkdown(draft.body) }} />
               : <textarea value={draft.body} placeholder={t('body')} onChange={(e) => setDraft({ ...draft, body: e.target.value })} />}
             <div className="statusbar">
               <span className="mono">{words} {t('words')}</span>

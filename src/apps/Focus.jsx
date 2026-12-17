@@ -3,6 +3,7 @@ import { useApp } from '../ctx.jsx'
 import { all, run, one, nowISO } from '../db.js'
 import { fmtClock, elapsedSeconds, remainingSeconds, progress, parseRun, summarize, minutesOf, humanDuration, weeklySummary, perTaskTotals } from '../focus.js'
 import { PlayIcon, StopIcon, PauseIcon, PlusIcon, TrashIcon, CheckIcon, ClockIcon, RefreshIcon } from '../icons.jsx'
+import Checkbox from '../components/Checkbox.jsx'
 
 const KEY = 'focus_state'
 const PREF = 'focus_prefs'
@@ -249,10 +250,12 @@ export default function Focus() {
           <button key={n} className={'chip' + (rounds === n ? '' : ' tag')} style={{ border: 0, cursor: 'pointer' }}
             onClick={() => setRounds(n)}>{n}</button>
         ))}
-        <label className="row small" style={{ gap: 5 }}>
-          <input type="checkbox" aria-label={ar ? 'استراحة تلقائية' : 'auto break'} checked={autoBreak} onChange={(e) => setAutoBreak(e.target.checked)} />
-          {ar ? 'راحة تلقائية بعد كل جلسة' : 'auto break'}
-        </label>
+        <Checkbox
+          checked={autoBreak}
+          onChange={setAutoBreak}
+          ariaLabel={ar ? 'استراحة تلقائية' : 'auto break'}
+          label={ar ? 'راحة تلقائية بعد كل جلسة' : 'auto break'}
+        />
       </div>
 
       <div className="card" style={{ display: 'grid', gap: 8 }}>

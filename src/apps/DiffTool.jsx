@@ -3,6 +3,7 @@ import { useApp } from '../ctx.jsx'
 import { diffLines, diffSummary, buildDiffAiPrompt, inlineDiff, diffToText } from '../devtools.js'
 import { askAI, providerSummary } from '../ai.js'
 import { SparkIcon, CopyIcon, CheckIcon, TrashIcon } from '../icons.jsx'
+import Checkbox from '../components/Checkbox.jsx'
 
 export default function DiffTool() {
   const { lang, openItem } = useApp()
@@ -133,10 +134,11 @@ export default function DiffTool() {
             ? 'مفيش حاجة بتتبعت لوحدها. اللي هيتبعت لما تدوس الزرار: الفرق بس (' + (summary ? summary.split('\n').length : 0) + ' سطر) لمزوّد الذكاء المفعّل عندك.'
             : 'Nothing is sent automatically. Pressing the button sends only the changed lines to your active provider.'}
         </div>
-        <label className="row small" style={{ gap: 6 }}>
-          <input type="checkbox" checked={full} onChange={(e) => setFull(e.target.checked)} />
-          {ar ? 'ابعت النص الكامل كمان (مش الفرق بس)' : 'also send the full texts'}
-        </label>
+        <Checkbox
+          checked={full}
+          onChange={setFull}
+          label={ar ? 'ابعت النص الكامل كمان (مش الفرق بس)' : 'also send the full texts'}
+        />
 
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <button className="btn primary sm" onClick={ask} disabled={!res || !res.ok || ai.status === 'loading' || !prov}>

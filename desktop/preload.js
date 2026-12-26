@@ -5,4 +5,5 @@ contextBridge.exposeInMainWorld('nootbadDesktop', {
   ack: (id) => ipcRenderer.send('capture:ack', id),
   ready: () => ipcRenderer.send('capture:ready'),
   info: () => ipcRenderer.invoke('app:info'),
+  paste: (text) => ipcRenderer.invoke('voice:paste', String(text || '')),
 })

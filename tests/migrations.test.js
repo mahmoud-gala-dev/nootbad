@@ -47,6 +47,6 @@ describe('numbered schema migrations', () => {
     expect(res.to).toBe(2)
     expect(tableColumns(db, 'api_requests')).toEqual([])
     const rest = applyMigrations(db)
-    expect(rest.applied).toEqual([3])
+    expect(rest.applied).toEqual(MIGRATIONS.slice(2).map((m) => m.version))
   })
 })

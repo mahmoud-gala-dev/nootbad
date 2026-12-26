@@ -785,3 +785,123 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
 .md-view .md-task .cb-label { white-space: pre-wrap; }
 .md-view .md-task:focus-visible { outline: none; }
 .md-view .md-task:focus-visible .cb-box { box-shadow: 0 0 0 3px rgba(79, 140, 255, 0.38); border-color: var(--accent); }
+
+/* ---------------------------------------------------------------- audio to text */
+
+.g-voice { background: linear-gradient(150deg, #22d3ee, #6366f1); }
+
+/* Same two-column shape as the recorder: the words on the left, the saved
+   transcripts on the right. */
+.vt-wrap { flex: 1; display: grid; grid-template-columns: 1fr 330px; min-height: 0; }
+.vt-main { min-width: 0; }
+.vt-side { border-inline-start: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
+.vt-side .rec-row.on { background: rgba(79, 140, 255, .16); border-color: rgba(79, 140, 255, .45); }
+
+.vt-select {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+  cursor: pointer;
+  max-width: 210px;
+}
+.vt-select option { background: var(--surface-solid); color: var(--text); }
+
+/* One big target, the only thing he has to press. */
+.vt-stage { display: flex; align-items: center; gap: 16px; }
+.vt-stage-side { display: grid; gap: 5px; align-content: center; min-width: 0; }
+.vt-mic {
+  flex: 0 0 auto;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  border: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(150deg, #22d3ee, #6366f1);
+  box-shadow: 0 10px 26px rgba(34, 211, 238, .28), inset 0 -3px 10px rgba(0, 0, 0, .22);
+  cursor: pointer;
+  transition: transform .12s ease, box-shadow .15s ease, filter .15s ease;
+}
+.vt-mic:hover { filter: brightness(1.07); }
+.vt-mic:active { transform: scale(.96); }
+.vt-mic:disabled { opacity: .5; cursor: default; }
+.vt-mic.on {
+  background: linear-gradient(150deg, #f87171, #b91c1c);
+  box-shadow: 0 10px 26px rgba(248, 113, 113, .34);
+  animation: vt-pulse 1.6s ease-in-out infinite;
+}
+@keyframes vt-pulse {
+  0%, 100% { box-shadow: 0 10px 26px rgba(248, 113, 113, .34); }
+  50% { box-shadow: 0 10px 40px rgba(248, 113, 113, .62); }
+}
+
+.vt-bar { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; border: 1px solid var(--border); }
+.vt-bar span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #22d3ee, #6366f1); transition: width .25s ease; }
+
+.vt-drop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.vt-drop:hover { color: var(--text); border-color: rgba(79, 140, 255, .55); background: var(--surface-2); }
+.vt-drop.off { opacity: .5; cursor: default; }
+
+.vt-hint {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid rgba(79, 140, 255, .3);
+  border-radius: 12px;
+  background: rgba(79, 140, 255, .08);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+.vt-hint a { justify-self: start; margin-top: 2px; text-decoration: none; }
+
+.vt-card, .vt-main .card {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-2);
+  padding: 12px;
+}
+.vt-text { min-height: 140px; font-size: 15px; line-height: 1.95; background: var(--surface-solid); }
+
+.vt-fix {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(79, 140, 255, .06);
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+}
+.vt-diff { font-size: 13.5px; line-height: 2; white-space: pre-wrap; max-height: 220px; overflow: auto; }
+.vt-add { background: rgba(52, 211, 153, .22); color: inherit; border-radius: 4px; padding: 0 2px; }
+.vt-del { color: #fca5a5; text-decoration-thickness: 1.5px; opacity: .8; }
+
+@media (max-width: 720px) {
+  .vt-wrap { grid-template-columns: 1fr; }
+  .vt-side { border-inline-start: 0; border-top: 1px solid var(--border); max-height: 45vh; }
+  .vt-mic { width: 76px; height: 76px; }
+}
+
+/* A Latin file name in an RTL list must not spill out of its row: two lines,
+   clamped, instead of one nowrap line that loses its beginning. */
+.vt-side .rec-row .nm {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.4;
+}

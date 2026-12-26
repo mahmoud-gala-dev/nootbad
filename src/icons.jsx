@@ -62,6 +62,10 @@ export const PenIcon = (p) => (
 export const SparkIcon = (p) => (
   <S {...p}><path d="M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9Z"/><path d="M18.5 16.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8Z"/></S>
 )
+export const VoiceTextIcon = (p) => (
+  <S {...p}><path d="M3 12h2M8 7v10M12 4.5v15M16 8v8M20 11v2" /><path d="M4.5 20.5h15"/></S>
+)
+
 export const RefreshIcon = (p) => (
   <S {...p}><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5.5V11h-5.5"/></S>
 )

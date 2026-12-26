@@ -13,6 +13,7 @@ import { maybeAutoBackup as maybeAutoGistBackup } from './autobackup.js'
 import {
   NotepadIcon, ScreenIcon, MicIcon, ImageIcon, LinkIcon, SettingsIcon, SearchIcon,
   GridIcon, ClockIcon, WrenchIcon, DiffIcon, CalcIcon, PenIcon, TagIcon, PlayIcon, CopyIcon, ArrowUpIcon, SparkIcon,
+  VoiceTextIcon,
 } from './icons.jsx'
 import DesktopPanel from './DesktopPanel.jsx'
 import { emptyLayout, parseLayout, withOrder, applyOrder, moveBy, withCell, withCells, resetPositions, toggleHidden, parseWallpaper, wallpaperCss } from './desk.js'
@@ -36,6 +37,7 @@ export const APPS = [
   { id: 'notepad', cat: 'daily', nameKey: 'notepad', Icon: NotepadIcon, grad: 'g-notepad', w: 980, h: 640, C: lazyApp(() => import('./apps/Notepad.jsx')) },
   { id: 'screen', cat: 'media', nameKey: 'screen', Icon: ScreenIcon, grad: 'g-screen', w: 980, h: 640, C: lazyApp(() => import('./apps/ScreenRecorder.jsx')) },
   { id: 'audio', cat: 'media', nameKey: 'audio', Icon: MicIcon, grad: 'g-audio', w: 880, h: 590, C: lazyApp(() => import('./apps/AudioRecorder.jsx')) },
+  { id: 'voicetext', cat: 'media', nameKey: 'voiceText', Icon: VoiceTextIcon, grad: 'g-voice', w: 1020, h: 700, C: lazyApp(() => import('./apps/VoiceText.jsx')) },
   { id: 'images', cat: 'media', nameKey: 'images', Icon: ImageIcon, grad: 'g-image', w: 940, h: 640, C: lazyApp(() => import('./apps/ImageSaver.jsx')) },
   { id: 'links', cat: 'media', nameKey: 'links', Icon: LinkIcon, grad: 'g-link', w: 980, h: 640, C: lazyApp(() => import('./apps/LinkSaver.jsx')) },
   { id: 'ai', cat: 'tools', nameKey: 'aiConsole', Icon: SparkIcon, grad: 'g-ai', w: 1000, h: 680, C: lazyApp(() => import('./apps/AIConsole.jsx')) },
@@ -288,6 +290,17 @@ export default function App() {
     const openSettings = () => openApp('settings')
     window.addEventListener('nootbad:open-settings', openSettings)
     return () => window.removeEventListener('nootbad:open-settings', openSettings)
+  }, [openApp])
+
+  // The desktop shell can call the voice tool from any program with its global
+  // hotkey; it opens the window here and the tool starts recording itself.
+  React.useEffect(() => {
+    const openVoice = () => {
+      openApp('voicetext')
+      setTimeout(() => { try { window.dispatchEvent(new CustomEvent('nootbad:voice-record')) } catch (e) {} }, 450)
+    }
+    window.addEventListener('nootbad:voice', openVoice)
+    return () => window.removeEventListener('nootbad:voice', openVoice)
   }, [openApp])
 
   React.useEffect(() => {

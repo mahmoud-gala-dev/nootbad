@@ -1,4 +1,4 @@
-const { app, BrowserWindow, globalShortcut, ipcMain, Tray, Menu, shell, nativeImage } = require('electron')
+const { app, BrowserWindow, globalShortcut, ipcMain, Tray, Menu, shell, nativeImage, clipboard } = require('electron')
 const path = require('path')
 const fs = require('fs')
 
@@ -40,6 +40,7 @@ let mainWindow = null
 let captureWindow = null
 let tray = null
 let registeredHotkey = ''
+let registeredVoiceHotkey = ''
 
 function readQueue() {
   try {
@@ -160,6 +161,50 @@ function registerHotkey() {
   return ''
 }
 
+// The voice hotkey is the whole point of the audio-to-text tool in the desktop
+// build: press it inside any program, speak, and the words come back here.
+function startVoice() {
+  if (!mainWindow || mainWindow.isDestroyed()) return
+  mainWindow.show()
+  mainWindow.focus()
+  mainWindow.webContents.executeJavaScript(
+    "window.dispatchEvent(new CustomEvent('nootbad:voice'))"
+  ).catch(() => {})
+}
+
+function registerVoiceHotkey() {
+  const candidates = ['CommandOrControl+Alt+V', 'CommandOrControl+Shift+V', 'CommandOrControl+Alt+Space']
+  for (const combo of candidates) {
+    try {
+      if (globalShortcut.register(combo, startVoice)) {
+        registeredVoiceHotkey = combo
+        console.log('[nootbad] voice-hotkey=' + combo)
+        return combo
+      }
+    } catch (e) {}
+  }
+  return ''
+}
+
+// Hands the finished text back to the program he was in before the hotkey: the
+// window hides, the previous window takes the focus, and one Ctrl+V lands there.
+function pasteIntoPreviousApp(text) {
+  return new Promise((resolve) => {
+    const value = String(text || '')
+    if (!value) return resolve({ ok: false })
+    clipboard.writeText(value)
+    if (process.platform !== 'win32') return resolve({ ok: true, copied: true })
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.hide()
+    setTimeout(() => {
+      const { execFile } = require('child_process')
+      const script = "$wshell = New-Object -ComObject wscript.shell; Start-Sleep -Milliseconds 150; $wshell.SendKeys('^v')"
+      execFile('powershell', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', script], () => {
+        resolve({ ok: true, pasted: true })
+      })
+    }, 320)
+  })
+}
+
 function buildTray() {
   const iconPath = path.join(__dirname, 'icon.png')
   let img = nativeImage.createFromPath(iconPath)
@@ -168,6 +213,7 @@ function buildTray() {
   tray.setToolTip('Nootbad — ' + (registeredHotkey || 'no hotkey'))
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'التقاط سريع  (' + (registeredHotkey || '—') + ')', click: toggleCapture },
+    { label: 'محوّل الصوت إلى نص  (' + (registeredVoiceHotkey || '—') + ')', click: startVoice },
     { label: 'فتح نوتباد', click: () => { if (mainWindow) { mainWindow.show(); mainWindow.focus() } } },
     { type: 'separator' },
     { label: 'الإعدادات / المزامنة', click: () => { if (mainWindow) { mainWindow.show(); mainWindow.focus(); mainWindow.webContents.executeJavaScript("window.dispatchEvent(new CustomEvent('nootbad:open-settings'))") } } },
@@ -189,6 +235,7 @@ if (!gotLock) {
     createMainWindow()
     createCaptureWindow()
     registerHotkey()
+    registerVoiceHotkey()
     buildTray()
 
     ipcMain.handle('capture:save', (_e, text) => {
@@ -205,9 +252,11 @@ if (!gotLock) {
       console.log('[nootbad] acked=' + id + ' queue=' + readQueue().length)
     })
     ipcMain.on('capture:ready', () => flushQueue())
+    ipcMain.handle('voice:paste', (_e, text) => pasteIntoPreviousApp(text))
     ipcMain.handle('app:info', () => ({
       version: app.getVersion(),
       hotkey: registeredHotkey,
+      voiceHotkey: registeredVoiceHotkey,
       url: APP_URL,
       platform: process.platform,
       queue: readQueue().length,

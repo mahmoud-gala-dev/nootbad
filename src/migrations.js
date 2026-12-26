@@ -242,6 +242,25 @@ CREATE TABLE IF NOT EXISTS tokens_seen (
 );
 `
 
+// The audio-to-text tool keeps every transcript here: the text he edited, the
+// raw machine text, and the timed segments the subtitle export needs.
+const VOICE_TABLES = `
+CREATE TABLE IF NOT EXISTS transcripts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL DEFAULT '',
+  text TEXT NOT NULL DEFAULT '',
+  original TEXT NOT NULL DEFAULT '',
+  language TEXT NOT NULL DEFAULT '',
+  duration REAL NOT NULL DEFAULT 0,
+  engine TEXT NOT NULL DEFAULT '',
+  model TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT '',
+  segments TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+`
+
 export const MIGRATIONS = [
   { version: 1, name: 'core tables', up: (db) => db.run(CORE) },
   {
@@ -259,6 +278,7 @@ export const MIGRATIONS = [
     },
   },
   { version: 3, name: 'api client, clipboard history, sql sandbox, glossary', up: (db) => db.run(TOOL_TABLES) },
+  { version: 4, name: 'audio to text transcripts', up: (db) => db.run(VOICE_TABLES) },
 ]
 
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version

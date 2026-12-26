@@ -16,10 +16,11 @@ import hours from './sources/hours.js'
 import session from './sources/session.js'
 import clipboard from './sources/clipboard.js'
 import api from './sources/api.js'
+import transcript from './sources/transcript.js'
 
-export const SOURCES = [note, media, image, link, prompt, snippet, ask, error, idea, project, focus, hours, session, clipboard, api]
+export const SOURCES = [note, media, image, link, prompt, snippet, ask, error, idea, project, focus, hours, session, clipboard, api, transcript]
 
-export const KIND_ORDER = ['note', 'audio', 'screen', 'image', 'link', 'prompt', 'snippet', 'ask', 'error', 'idea', 'project', 'hours', 'session', 'focus', 'clip', 'api']
+export const KIND_ORDER = ['note', 'audio', 'screen', 'transcript', 'image', 'link', 'prompt', 'snippet', 'ask', 'error', 'idea', 'project', 'hours', 'session', 'focus', 'clip', 'api']
 
 export function sourceForScope(scope, sources = SOURCES) {
   if (!scope || scope === 'all') return sources

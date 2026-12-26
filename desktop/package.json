@@ -1,6 +1,6 @@
 {
   "name": "nootbad-desktop",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Nootbad desktop shell — the same tools, with a global quick-capture hotkey",
   "main": "main.js",
   "author": "Mahmoud Gala",
@@ -17,10 +17,26 @@
     "appId": "dev.mahmoudgala.nootbad",
     "productName": "Nootbad",
     "artifactName": "Nootbad-Setup-${version}.${ext}",
-    "directories": { "output": "dist" },
-    "files": ["main.js", "preload.js", "capture-preload.js", "capture.html", "icon.png", "app/**"],
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "capture-preload.js",
+      "capture.html",
+      "icon.png",
+      "app/**"
+    ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "icon.png"
     },
     "nsis": {

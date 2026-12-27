@@ -54,7 +54,7 @@ export default function WindowFrame({ win, app, t, onFocus, onClose, onMin, onMa
     return () => { clearTimeout(timer); if (observer) observer.disconnect() }
   }, [t, app])
 
-  const TEXT_HEAVY = ['notepad', 'sqlbox', 'apiclient', 'errors']
+  const TEXT_HEAVY = ['notepad', 'sqlbox', 'apiclient', 'errors', 'settings', 'prompts', 'snippets']
   const Tool = app.C
   return (
     <div className={'window' + (TEXT_HEAVY.indexOf(app.id) > -1 ? ' solid' : '') + (win.min ? ' minimized' : '') + (win.max ? ' maxed' : '')}

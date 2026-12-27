@@ -6,12 +6,12 @@ import {
 
 describe('desktop layout', () => {
   it('starts empty', () => {
-    expect(emptyLayout()).toEqual({ pos: {}, hidden: [], closed: [], order: [] })
+    expect(emptyLayout()).toEqual({ pos: {}, hidden: [], closed: [], order: [], cells: {} })
   })
 
   it('survives junk instead of throwing', () => {
-    expect(parseLayout('not json')).toEqual({ pos: {}, hidden: [], closed: [], order: [] })
-    expect(parseLayout('{"pos":{"a":{"x":"oops"}},"hidden":"nope"}')).toEqual({ pos: {}, hidden: [], closed: [], order: [] })
+    expect(parseLayout('not json')).toEqual({ pos: {}, hidden: [], closed: [], order: [], cells: {} })
+    expect(parseLayout('{"pos":{"a":{"x":"oops"}},"hidden":"nope"}')).toEqual({ pos: {}, hidden: [], closed: [], order: [], cells: {} })
   })
 
   it('round-trips positions and hidden apps', () => {
@@ -83,11 +83,12 @@ describe('box order', () => {
   it('moves a dragged box into the slot it was dropped on', async () => {
     const { withOrder, applyOrder, emptyLayout } = await import('../src/desk.js')
     let l = withOrder(emptyLayout(), 'notepad', 'diff')
-    expect(l.order).toEqual(['notepad', 'diff'])
+    // السحب بيحط الصف في مكان الهدف بعد ما يتشال من مكانه القديم
+    expect(l.order).toEqual(['diff', 'notepad'])
     l = withOrder(l, 'settings', 'notepad')
-    expect(l.order).toEqual(['settings', 'notepad', 'diff'])
+    expect(l.order).toEqual(['diff', 'settings', 'notepad'])
     const apps = [{ id: 'diff' }, { id: 'notepad' }, { id: 'settings' }, { id: 'links' }]
-    expect(applyOrder(apps, l.order).map((a) => a.id)).toEqual(['settings', 'notepad', 'diff', 'links'])
+    expect(applyOrder(apps, l.order).map((a) => a.id)).toEqual(['diff', 'settings', 'notepad', 'links'])
   })
 
   it('keeps every box, never duplicates one', async () => {
@@ -119,7 +120,7 @@ describe('bad input never corrupts the order', () => {
     expect(withOrder(l, { id: 'notepad' }, 'diff').order).toEqual([])
     expect(withOrder(l, 'notepad', undefined).order).toEqual([])
     expect(moveBy(l, { id: 'x' }, 1, ['a', 'b']).order).toEqual([])
-    expect(withOrder(l, 'a', 'b').order).toEqual(['a', 'b'])
+    expect(withOrder(l, 'a', 'b').order).toEqual(['b', 'a'])
   })
 })
 

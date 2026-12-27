@@ -2,6 +2,11 @@ import React from 'react'
 import ExternalGlyph from '../ExternalGlyph.jsx'
 import { gridMetrics, cellFromPoint, cellBox, blockedCells, assignCells, nearestFreeCell, cellKey } from '../grid.js'
 
+/** جهاز لمس فقط (موبايل/تابلت): الأيقونة بتفتح بلمسة واحدة بدل الدبل كليك */
+function touchOnly() {
+  return typeof window !== 'undefined' && !!(window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches)
+}
+
 // A free grid: every box sits in a cell of its own. Dragging puts the box in the
 // cell it was dropped on (gaps allowed), it slides to the nearest free cell when
 // that one is taken, and the cells the clock widget covers are never used, so
@@ -116,7 +121,7 @@ export default function DesktopIcons({ apps, cells, lang, t, selected, onSelect,
             onPointerDown={(e) => startDrag(e, a.id)}
             onDragStart={(e) => e.preventDefault()}
             onDoubleClick={() => onOpen(a)}
-            onClick={(e) => { e.stopPropagation(); if (suppress.current) { suppress.current = false; return } onSelect(a.id) }}
+            onClick={(e) => { e.stopPropagation(); if (suppress.current) { suppress.current = false; return } if (touchOnly()) { onOpen(a); return } onSelect(a.id) }}
             onContextMenu={(e) => { e.stopPropagation(); onMenu(e, a) }}>
             {a.external ? <ExternalGlyph app={a} /> : <span className={'icon-glyph ' + a.grad}><a.Icon size={27} /></span>}
             <span className="icon-label">{a.external ? a.title : t(a.nameKey)}</span>

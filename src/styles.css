@@ -28,6 +28,7 @@ html[data-theme='dark'] {
   --wall-3: #06131f;
   --surface: rgba(20, 26, 42, 0.72);
   --surface-solid: #141a2a;
+  --surface-strong: rgba(20, 26, 42, 0.92);
   --surface-2: rgba(255, 255, 255, 0.045);
   --border: rgba(255, 255, 255, 0.09);
   --border-strong: rgba(255, 255, 255, 0.16);
@@ -43,6 +44,7 @@ html[data-theme='light'] {
   --wall-3: #d8ecff;
   --surface: rgba(255, 255, 255, 0.76);
   --surface-solid: #ffffff;
+  --surface-strong: rgba(255, 255, 255, 0.94);
   --surface-2: rgba(15, 23, 42, 0.045);
   --border: rgba(15, 23, 42, 0.1);
   --border-strong: rgba(15, 23, 42, 0.18);
@@ -144,6 +146,9 @@ html[data-theme='light'] .icon-label { text-shadow: 0 1px 3px rgba(255,255,255,.
   background: var(--surface); backdrop-filter: blur(24px) saturate(140%);
   border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
 .window { transition: opacity .16s ease, transform .16s ease; }
+/* نافذة نصّها كتير (المفكرة، SQL، عميل API، بنك الأخطاء): سطح أعلى بشفافية أقل
+   عشان القراءة تبقى أوضح، والزجاج يفضل للنوافذ الصغيرة. */
+.window.solid { background: var(--surface-strong); }
 /* minimizing does not destroy the window: it shrinks toward the taskbar and
    waits there, with its content and geometry kept */
 .window.minimized {

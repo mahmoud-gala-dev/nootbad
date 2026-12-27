@@ -54,9 +54,10 @@ export default function WindowFrame({ win, app, t, onFocus, onClose, onMin, onMa
     return () => { clearTimeout(timer); if (observer) observer.disconnect() }
   }, [t, app])
 
+  const TEXT_HEAVY = ['notepad', 'sqlbox', 'apiclient', 'errors']
   const Tool = app.C
   return (
-    <div className={'window' + (win.min ? ' minimized' : '') + (win.max ? ' maxed' : '')}
+    <div className={'window' + (TEXT_HEAVY.indexOf(app.id) > -1 ? ' solid' : '') + (win.min ? ' minimized' : '') + (win.max ? ' maxed' : '')}
       style={{ left: pos.x, top: pos.y, width: pos.w, height: pos.h, zIndex: win.z }} onPointerDown={onFocus}>
       <div className="titlebar" onPointerDown={onPointerDown} onDoubleClick={() => onMax(win.id)}>
         <div className={'tb-icon ' + app.grad}><app.Icon size={14} /></div>

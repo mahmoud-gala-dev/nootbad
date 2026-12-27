@@ -6,7 +6,7 @@ import { askAI, providerSummary } from '../ai.js'
 import { SearchIcon, PlusIcon, TrashIcon, CopyIcon, CheckIcon, SparkIcon } from '../icons.jsx'
 
 export default function Translator() {
-  const { lang } = useApp()
+  const { lang, openItem } = useApp()
   const ar = lang === 'ar'
   const [q, setQ] = React.useState('')
   const [custom, setCustom] = React.useState([])
@@ -126,7 +126,9 @@ export default function Translator() {
         <textarea className="textarea" rows={3} value={full} onChange={(e) => setFull(e.target.value)} placeholder={ar ? 'الصق نص إنجليزي أو عربي' : 'paste text'} />
         <div className="row" style={{ gap: 6 }}>
           <button className="btn primary sm" onClick={translateFull} disabled={busy || !full.trim()}><SparkIcon size={12} /> {busy ? (ar ? 'بيترجم…' : 'translating…') : (ar ? 'ترجم' : 'translate')}</button>
-          {provider ? <span className="small muted">{provider.name}{provider.model ? ' · ' + provider.model : ''}</span> : <span className="small muted">{ar ? 'مفيش مزوّد مجهّز' : 'no provider set up'}</span>}
+          {provider
+            ? <span className="small muted">{provider.name}{provider.model ? ' · ' + provider.model : ''}</span>
+            : <button className="btn sm" data-test="tr-open-keys" onClick={() => openItem('ai')}>{ar ? 'مفيش مفتاح — افتح مفاتيح الذكاء' : 'no key — open the keys screen'}</button>}
         </div>
         {note && <div className="small" style={{ color: '#fca5a5' }}>{note}</div>}
         {translated && (

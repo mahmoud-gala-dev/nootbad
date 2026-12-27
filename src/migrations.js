@@ -261,6 +261,27 @@ CREATE TABLE IF NOT EXISTS transcripts (
 );
 `
 
+// Several keys per provider: the old single row per provider lives on in
+// ai_keys, so a second key can sit behind the first and take over on a 429.
+const AI_KEY_TABLES = `
+CREATE TABLE IF NOT EXISTS ai_keys (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  pid TEXT NOT NULL,
+  label TEXT NOT NULL DEFAULT '',
+  api_key TEXT NOT NULL DEFAULT '',
+  account_id TEXT NOT NULL DEFAULT '',
+  base_url TEXT NOT NULL DEFAULT '',
+  model TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'untested',
+  last_test TEXT NOT NULL DEFAULT '',
+  last_error TEXT NOT NULL DEFAULT '',
+  latency INTEGER NOT NULL DEFAULT 0,
+  answered_model TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ai_keys_pid ON ai_keys (pid, id);
+`
+
 export const MIGRATIONS = [
   { version: 1, name: 'core tables', up: (db) => db.run(CORE) },
   {
@@ -279,6 +300,29 @@ export const MIGRATIONS = [
   },
   { version: 3, name: 'api client, clipboard history, sql sandbox, glossary', up: (db) => db.run(TOOL_TABLES) },
   { version: 4, name: 'audio to text transcripts', up: (db) => db.run(VOICE_TABLES) },
+  {
+    version: 5,
+    name: 'several keys per provider',
+    up: (db) => {
+      db.run(AI_KEY_TABLES)
+      // bring every key that already worked into the new table, and remember
+      // which one each provider uses
+      const res = db.exec("SELECT pid, api_key, account_id, base_url, model, status, last_test, last_error, latency, answered_model FROM providers")
+      if (!res.length) return
+      const cols = res[0].columns
+      const stamp = new Date().toISOString()
+      for (const row of res[0].values) {
+        const r = {}
+        cols.forEach((c, i) => { r[c] = row[i] })
+        if (!String(r.api_key || '').trim()) continue
+        db.run('INSERT INTO ai_keys (pid, label, api_key, account_id, base_url, model, status, last_test, last_error, latency, answered_model, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+          [r.pid, '', r.api_key, r.account_id || '', r.base_url || '', r.model || '', r.status || 'untested', r.last_test || '', r.last_error || '', r.latency || 0, r.answered_model || '', stamp])
+        const idRes = db.exec('SELECT last_insert_rowid()')
+        const id = idRes.length ? idRes[0].values[0][0] : 0
+        db.run("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", ['ai.key.' + r.pid, String(id)])
+      }
+    },
+  },
 ]
 
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version

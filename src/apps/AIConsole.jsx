@@ -1,38 +1,46 @@
 import React from 'react'
 import { useApp } from '../ctx.jsx'
-import { all, run, nowISO } from '../db.js'
-import { PROVIDERS, SUGGESTED, LEGACY_MODELS, byPid, pingProvider, listModels, resolvedBase } from '../providers.js'
-import { SparkIcon, RefreshIcon, CheckIcon, CloseIcon, TrashIcon, ExternalIcon, ArrowUpIcon, ArrowDownIcon, PlusIcon, ClockIcon, LockGlyph } from '../icons.jsx'
-import { vaultExists, vaultUnlocked, createVault, unlockVault, lockVault, encryptText, isEncrypted } from '../vault.js'
-import Checkbox from '../components/Checkbox.jsx'
+import { all, run, one, nowISO } from '../db.js'
+import { PROVIDERS, SUGGESTED, byPid, pingProvider, listModels, resolvedBase } from '../providers.js'
+import { SparkIcon, RefreshIcon, CheckIcon, CloseIcon, TrashIcon, ExternalIcon, PlusIcon, ClockIcon, LockGlyph, PenIcon } from '../icons.jsx'
+import { vaultExists, vaultUnlocked, createVault, unlockVault, lockVault, encryptText, decryptText, isEncrypted } from '../vault.js'
+import { maskKey, keyLabel, groupKeys, summarize, storageCheck, describeTest } from '../aikeys.js'
 
-const mask = (k) => (!k ? '' : k.length <= 8 ? '••••' + k.slice(-2) : k.slice(0, 4) + '••••••' + k.slice(-4))
-
-function ensureRows() {
-  for (const p of PROVIDERS) {
-    const stale = (LEGACY_MODELS && LEGACY_MODELS[p.pid]) || []
-    for (const old of stale) {
-      run('UPDATE providers SET model = ? WHERE pid = ? AND model = ?', [p.model, p.pid, old])
-    }
-    const found = all('SELECT id FROM providers WHERE pid = ?', [p.pid])
-    if (!found.length) {
-      run('INSERT INTO providers (pid, api_key, account_id, base_url, model, status, last_test, last_error, latency, answered_model, chain_pos, enabled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-        [p.pid, '', '', p.base, p.model, 'untested', '', '', 0, '', 50, 0])
-    }
+const getSetting = (key) => {
+  try {
+    const r = one('SELECT value FROM settings WHERE key = ?', [key])
+    return r ? r.value : ''
+  } catch (e) {
+    return ''
   }
 }
+
+const putSetting = (key, value) => {
+  try {
+    if (value === null || value === undefined || value === '') run('DELETE FROM settings WHERE key = ?', [key])
+    else run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [key, String(value)])
+  } catch (e) {}
+}
+
+const defOf = (pid) => byPid(pid) || { pid, name: pid, base: '', model: '', keys: '' }
 
 export default function AIConsole() {
   const { lang } = useApp()
   const ar = lang === 'ar'
-  const [rows, setRows] = React.useState([])
-  const [active, setActive] = React.useState('')
-  const [drafts, setDrafts] = React.useState({})
+
+  const [keys, setKeys] = React.useState([])
+  const [activePid, setActivePid] = React.useState('')
+  const [activeByPid, setActiveByPid] = React.useState({})
+  const [masks, setMasks] = React.useState({})
+  const [addFor, setAddFor] = React.useState('')
+  const [draft, setDraft] = React.useState({ label: '', value: '', model: '', account: '', base: '' })
+  const [editing, setEditing] = React.useState(0)
+  const [editDraft, setEditDraft] = React.useState({ label: '', model: '', account: '', base: '' })
   const [busy, setBusy] = React.useState({})
-  const [msg, setMsg] = React.useState({})
+  const [result, setResult] = React.useState({})
   const [models, setModels] = React.useState({})
-  const [chainBusy, setChainBusy] = React.useState(false)
-  const [chainLog, setChainLog] = React.useState(null)
+  const [msg, setMsg] = React.useState('')
+  const [allLog, setAllLog] = React.useState(null)
   const [showSuggested, setShowSuggested] = React.useState(false)
   const [vOpen, setVOpen] = React.useState(false)
   const [vMode, setVMode] = React.useState('unlock')
@@ -41,139 +49,233 @@ export default function AIConsole() {
   const [vErr, setVErr] = React.useState('')
   const [vTick, setVTick] = React.useState(0)
 
-  const load = () => setRows(all('SELECT * FROM providers'))
-  const loadActive = () => {
-    const r = all("SELECT value FROM settings WHERE key = 'ai.active'")
-    setActive(r.length ? r[0].value : '')
+  const reload = React.useCallback(() => {
+    let rows = []
+    try { rows = all('SELECT * FROM ai_keys ORDER BY id') } catch (e) { rows = [] }
+    setKeys(rows)
+    setActivePid(getSetting('ai.active'))
+    const map = {}
+    for (const k of rows) {
+      const v = getSetting('ai.key.' + k.pid)
+      if (v) map[k.pid] = v
+    }
+    setActiveByPid(map)
+  }, [])
+
+  React.useEffect(() => { reload() }, [reload, vTick])
+
+  // the stored value is only ever shown masked, and only while the vault is open
+  React.useEffect(() => {
+    let alive = true
+    ;(async () => {
+      const next = {}
+      for (const k of keys) {
+        const raw = String(k.api_key || '')
+        if (!raw) { next[k.id] = ar ? 'مش مطلوب' : 'not needed'; continue }
+        if (!isEncrypted(raw)) { next[k.id] = maskKey(raw); continue }
+        try {
+          const plain = await decryptText(raw)
+          next[k.id] = maskKey(plain)
+        } catch (e) {
+          next[k.id] = ar ? '🔒 مقفول' : '🔒 locked'
+        }
+      }
+      if (alive) setMasks(next)
+    })()
+    return () => { alive = false }
+  }, [keys, vTick, ar])
+
+  const groups = React.useMemo(() => groupKeys(keys, { activeByPid }), [keys, activeByPid])
+  const stats = React.useMemo(() => summarize(keys), [keys])
+  const vaultReady = vaultUnlocked()
+
+  const keysOf = (pid) => groups.find((g) => g.pid === pid) || { pid, keys: [], activeId: 0 }
+
+  const startAdd = (pid) => {
+    const def = defOf(pid)
+    setEditing(0)
+    setAddFor(addFor === pid ? '' : pid)
+    setDraft({ label: '', value: '', model: def.model || '', account: '', base: def.base || '' })
+    setMsg('')
   }
-  React.useEffect(() => { ensureRows(); load(); loadActive() }, [])
 
-  const row = (pid) => rows.find((r) => r.pid === pid) || { pid, api_key: '', account_id: '', base_url: '', model: '', status: 'untested', last_test: '', last_error: '', latency: 0, answered_model: '', chain_pos: 50, enabled: 0 }
-
-  const patch = (pid, fields) => {
-    const cur = row(pid)
-    const keys = Object.keys(fields)
-    run('UPDATE providers SET ' + keys.map((k) => k + ' = ?').join(', ') + ' WHERE pid = ?', [...keys.map((k) => fields[k]), pid])
-    load()
-    return { ...cur, ...fields }
+  const addKey = async (pid) => {
+    const value = String(draft.value || '').trim()
+    const def = defOf(pid)
+    const check = storageCheck({ vaultExists: vaultExists(), vaultUnlocked: vaultUnlocked() })
+    if (!check.ok) {
+      setMsg(ar ? 'الخزنة مقفولة — افتحها الأول عشان المفتاح يتخزن مشفّر مش نص صريح.' : 'The vault is locked — unlock it first so the key is stored encrypted, not in the clear.')
+      setVMode('unlock')
+      setVOpen(true)
+      return
+    }
+    if (def.needsKey && !value) {
+      setMsg(ar ? 'اكتب المفتاح الأول' : 'type the key first')
+      return
+    }
+    const base = String(draft.base || '').trim() || def.base || ''
+    if (def.custom && !base) {
+      setMsg(ar ? 'المزوّد المخصص محتاج Base URL' : 'a custom provider needs a base URL')
+      return
+    }
+    const stored = value ? await encryptText(value) : ''
+    const label = String(draft.label || '').trim()
+    try {
+      run('INSERT INTO ai_keys (pid, label, api_key, account_id, base_url, model, status, last_test, last_error, latency, answered_model, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+        [pid, label, stored, String(draft.account || '').trim(), base, String(draft.model || '').trim() || def.model || '', 'untested', '', '', 0, '', nowISO()])
+      const row = one('SELECT id FROM ai_keys ORDER BY id DESC LIMIT 1')
+      const id = row ? row.id : 0
+      if (id && !getSetting('ai.key.' + pid)) putSetting('ai.key.' + pid, String(id))
+      if (id && !getSetting('ai.active')) putSetting('ai.active', pid)
+      setMsg(ar ? 'اتضاف المفتاح' + (check.encrypted ? ' (مشفّر)' : ' — من غير تشفير، مفيش خزنة') : 'key added')
+      setDraft({ label: '', value: '', model: def.model || '', account: '', base: def.base || '' })
+      setAddFor('')
+      reload()
+    } catch (e) {
+      setMsg((ar ? 'الحفظ فشل: ' : 'save failed: ') + String(e.message || e))
+    }
   }
 
-  const setActivePid = (pid) => {
-    run("DELETE FROM settings WHERE key = 'ai.active'")
-    run("INSERT INTO settings (key, value) VALUES ('ai.active', ?)", [pid])
-    if (!row(pid).enabled) patch(pid, { enabled: 1 })
-    loadActive()
+  const deleteKey = (key) => {
+    if (!confirm(ar ? 'تمسح المفتاح ده؟' : 'Delete this key?')) return
+    try { run('DELETE FROM ai_keys WHERE id = ?', [key.id]) } catch (e) {}
+    const left = keys.filter((k) => k.pid === key.pid && k.id !== key.id)
+    if (String(activeByPid[key.pid] || '') === String(key.id)) putSetting('ai.key.' + key.pid, left.length ? String(left[0].id) : '')
+    if (!left.length && activePid === key.pid) putSetting('ai.active', '')
+    setResult((r) => { const n = { ...r }; delete n[key.id]; return n })
+    reload()
   }
 
-  const testOne = async (pid) => {
-    setBusy((b) => ({ ...b, [pid]: true }))
-    setMsg((m) => ({ ...m, [pid]: '' }))
-    const r = row(pid)
-    const out = await pingProvider(r)
-    patch(pid, {
-      status: out.ok ? 'working' : 'failed',
-      last_test: nowISO(),
-      latency: out.ms || 0,
-      answered_model: out.model || '',
-      last_error: out.ok ? '' : (out.code ? 'HTTP ' + out.code + ' — ' : '') + (out.error || ''),
-    })
-    setMsg((m) => ({ ...m, [pid]: out }))
-    setBusy((b) => ({ ...b, [pid]: false }))
+  const useKey = (key) => {
+    putSetting('ai.key.' + key.pid, String(key.id))
+    putSetting('ai.active', key.pid)
+    setMsg((ar ? 'المفتاح ده بقى النشط لـ ' : 'active key for ') + defOf(key.pid).name)
+    reload()
+  }
+
+  const useProvider = (pid) => {
+    const g = keysOf(pid)
+    if (!g.keys.length) { startAdd(pid); return }
+    putSetting('ai.active', pid)
+    if (!getSetting('ai.key.' + pid)) putSetting('ai.key.' + pid, String(g.keys[0].id))
+    setMsg((ar ? 'المزوّد النشط: ' : 'active provider: ') + defOf(pid).name)
+    reload()
+  }
+
+  const startEdit = (key) => {
+    setAddFor('')
+    setEditing(key.id)
+    setEditDraft({ label: key.label || '', model: key.model || '', account: key.account_id || '', base: key.base_url || '' })
+  }
+
+  const saveEdit = (key) => {
+    try {
+      run('UPDATE ai_keys SET label = ?, model = ?, account_id = ?, base_url = ? WHERE id = ?',
+        [String(editDraft.label || '').trim(), String(editDraft.model || '').trim(), String(editDraft.account || '').trim(), String(editDraft.base || '').trim(), key.id])
+    } catch (e) {}
+    setEditing(0)
+    reload()
+  }
+
+  const testKey = async (key) => {
+    setBusy((b) => ({ ...b, [key.id]: true }))
+    setResult((r) => ({ ...r, [key.id]: null }))
+    let out
+    try {
+      const plain = isEncrypted(key.api_key) ? await decryptText(key.api_key) : key.api_key
+      out = await pingProvider({ ...key, api_key: plain })
+    } catch (e) {
+      out = { ok: false, code: 'locked', error: ar ? 'الخزنة مقفولة — افتحها عشان نختبر المفتاح' : 'vault locked — unlock it to test' }
+    }
+    try {
+      run('UPDATE ai_keys SET status = ?, last_test = ?, latency = ?, answered_model = ?, last_error = ? WHERE id = ?',
+        [out.ok ? 'working' : 'failed', nowISO(), out.ms || 0, out.model || '', out.ok ? '' : ((out.code ? 'HTTP ' + out.code + ' — ' : '') + (out.error || '')), key.id])
+    } catch (e) {}
+    setResult((r) => ({ ...r, [key.id]: out }))
+    setBusy((b) => ({ ...b, [key.id]: false }))
+    reload()
     return out
   }
 
-  const orderedChain = () => {
-    const activeRow = active ? row(active) : null
-    const rest = rows.filter((r) => r.pid !== active).filter((r) => r.enabled).sort((a, b) => a.chain_pos - b.chain_pos)
-    return (activeRow ? [activeRow, ...rest] : rest).filter((r) => r && (r.enabled || r.pid === active))
-  }
-
-  const testChain = async () => {
-    const list = orderedChain()
-    if (!list.length) { setChainLog({ ok: false, attempts: [], error: ar ? 'مفيش مزوّد مفعّل' : 'No provider enabled' }); return }
-    setChainBusy(true)
-    const attempts = []
-    let winner = null
-    for (const r of list) {
-      const out = await pingProvider(r)
-      patch(r.pid, {
-        status: out.ok ? 'working' : 'failed',
-        last_test: nowISO(), latency: out.ms || 0,
-        answered_model: out.model || '',
-        last_error: out.ok ? '' : (out.code ? 'HTTP ' + out.code + ' — ' : '') + (out.error || ''),
-      })
-      attempts.push({ pid: r.pid, name: (byPid(r.pid) || {}).name || r.pid, ok: out.ok, code: out.code, ms: out.ms, model: out.model, error: out.error })
-      if (out.ok) { winner = { ...attempts[attempts.length - 1] }; break }
-      if (out.code !== 429 && out.code !== 401 && out.code !== 0) continue
+  const testAll = async () => {
+    if (!keys.length) { setAllLog({ ok: false, total: 0, passed: 0, failed: 0 }); return }
+    setBusy((b) => ({ ...b, all: true }))
+    setAllLog(null)
+    const log = { total: keys.length, passed: 0, failed: 0, done: 0 }
+    for (const key of keys) {
+      const out = await testKey(key)
+      if (out && out.ok) log.passed++
+      else log.failed++
+      log.done++
+      setAllLog({ ...log })
     }
-    setChainLog({ ok: !!winner, winner, attempts })
-    setChainBusy(false)
+    setBusy((b) => ({ ...b, all: false }))
+    setAllLog({ ...log, ok: log.passed > 0 })
   }
 
-  const fetchModels = async (pid) => {
-    setBusy((b) => ({ ...b, [pid]: true }))
-    setMsg((m) => ({ ...m, [pid]: '' }))
+  const fetchModels = async (key) => {
+    setBusy((b) => ({ ...b, [key.id]: true }))
     try {
-      const list = await listModels(row(pid))
-      setModels((m) => ({ ...m, [pid]: list }))
-      if (!list.length) setMsg((m) => ({ ...m, [pid]: { ok: false, error: ar ? 'المزوّد رجّع قائمة فاضية' : 'empty model list' } }))
+      const plain = isEncrypted(key.api_key) ? await decryptText(key.api_key) : key.api_key
+      const list = await listModels({ ...key, api_key: plain })
+      setModels((m) => ({ ...m, [key.id]: list }))
+      if (!list.length) setMsg(ar ? 'المزوّد رجّع قائمة فاضية' : 'the provider returned an empty list')
     } catch (e) {
-      setMsg((m) => ({ ...m, [pid]: { ok: false, error: (ar ? 'جلب الموديلات فشل: ' : 'models failed: ') + (e.message || '') } }))
+      setMsg((ar ? 'جلب الموديلات فشل: ' : 'models failed: ') + String(e.message || e))
     }
-    setBusy((b) => ({ ...b, [pid]: false }))
+    setBusy((b) => ({ ...b, [key.id]: false }))
   }
 
-  const move = (pid, dir) => {
-    const list = rows.filter((r) => r.enabled && r.pid !== active).sort((a, b) => a.chain_pos - b.chain_pos)
-    const i = list.findIndex((r) => r.pid === pid)
-    const j = i + dir
-    if (i < 0 || j < 0 || j >= list.length) return
-    const a = list[i], b = list[j]
-    patch(a.pid, { chain_pos: b.chain_pos })
-    patch(b.pid, { chain_pos: a.chain_pos })
-  }
-
-  const statusBadge = (r) => {
+  const statusBadge = (key) => {
     const map = {
       working: { cls: 'ok', label: ar ? 'شغال' : 'working' },
       failed: { cls: 'bad', label: ar ? 'فشل' : 'failed' },
       untested: { cls: '', label: ar ? 'مش متجرب' : 'untested' },
     }
-    const s = map[r.status] || map.untested
+    const s = map[key.status] || map.untested
     return <span className={'ai-badge ' + s.cls}>{s.label}</span>
   }
 
   const useSuggested = (s) => {
-    patch('custom', { base_url: s.base, model: s.model })
-    setMsg((m) => ({ ...m, custom: { ok: true, note: ar ? 'اتملى في "مخصص" — حط المفتاح من الرابط' : 'prefilled in Custom' } }))
+    setAddFor('custom')
+    setDraft({ label: s.name, value: '', model: s.model, account: '', base: s.base })
+    setMsg(ar ? 'اتملى في "مخصص" — حط المفتاح من الرابط' : 'prefilled in Custom — paste the key from the link')
     setShowSuggested(false)
   }
 
   return (
     <div className="pane grow ai-console">
       <div className="pad ai-top">
-        <div className="row">
+        <div className="row" style={{ gap: 8 }}>
           <span className="icon-glyph g-ai" style={{ width: 34, height: 34, borderRadius: 10 }}><SparkIcon size={17} /></span>
           <div className="grow">
             <div style={{ fontWeight: 700, fontSize: 13.5 }}>{ar ? 'مفاتيح الذكاء الاصطناعي' : 'AI provider keys'}</div>
-            <div className="small muted">{ar ? 'المزوّد النشط بيتستخدم الأول، ولو رجّع 429 أو 401 بينتقل للي بعده' : 'Active provider first; falls back on 429/401'}</div>
+            <div className="small muted" data-test="ai-summary">
+              {stats.total
+                ? (ar
+                  ? stats.total + ' مفتاح في ' + stats.providers + ' مزوّد · ' + stats.working + ' شغال · ' + stats.failed + ' فشل · ' + stats.untested + ' مش متجرب'
+                  : stats.total + ' keys across ' + stats.providers + ' providers · ' + stats.working + ' working · ' + stats.failed + ' failed · ' + stats.untested + ' untested')
+                : (ar ? 'مفيش أي مفتاح لسه — ضيف واحد من تحت' : 'no keys yet — add one below')}
+            </div>
           </div>
-          <button className="btn primary" onClick={testChain} disabled={chainBusy}>
-            <RefreshIcon size={14} /> {chainBusy ? (ar ? 'بينتقل بين المزوّدين…' : 'testing chain…') : (ar ? 'اختبر السلسلة' : 'Test chain')}
+          <button className="btn primary" data-test="ai-test-all" onClick={testAll} disabled={!!busy.all || !keys.length}>
+            <RefreshIcon size={14} /> {busy.all ? (ar ? 'بيختبر ' + ((allLog && allLog.done) || 0) + ' من ' + keys.length : 'testing…') : (ar ? 'اختبر كل المفاتيح' : 'Test all keys')}
           </button>
         </div>
-        {chainLog && (
-          <div className={'ai-chainlog ' + (chainLog.ok ? 'ok' : 'bad')}>
-            {chainLog.ok
-              ? (ar ? 'اللي رد فعلاً: ' : 'Answered by: ') + (chainLog.winner.name || chainLog.winner.pid) + ' · ' + (chainLog.winner.model || '') + ' · ' + chainLog.winner.ms + 'ms'
-              : (ar ? 'كل المزوّدين فشلوا — شوف رسالة كل واحد تحت' : 'all providers failed')}
-            {chainLog.attempts.length > 1 && (
-              <div className="small muted" style={{ marginTop: 4 }}>
-                {ar ? 'المحاولات: ' : 'Attempts: '}{chainLog.attempts.map((a) => a.name + (a.ok ? ' ✓' : ' ✗' + (a.code ? ' ' + a.code : ''))).join('  →  ')}
-              </div>
+
+        {!!allLog && (
+          <div className={'ai-chainlog ' + (allLog.ok ? 'ok' : 'bad')} data-test="ai-test-all-log">
+            {allLog.total === 0
+              ? (ar ? 'مفيش مفاتيح تختبر' : 'nothing to test')
+              : (ar
+                ? allLog.passed + ' نجحوا · ' + allLog.failed + ' فشلوا من ' + allLog.total
+                : allLog.passed + ' passed · ' + allLog.failed + ' failed of ' + allLog.total)}
+            {!!activePid && !!stats.total && (
+              <span className="small muted"> · {ar ? 'النشط: ' : 'active: '}{defOf(activePid).name}</span>
             )}
           </div>
         )}
+
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           <span className={'ai-badge ' + (vaultUnlocked() ? 'ok' : '')} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
             <LockGlyph size={12} /> {vaultUnlocked() ? (ar ? 'الخزنة مفتوحة' : 'vault unlocked') : vaultExists() ? (ar ? 'الخزنة مقفولة' : 'vault locked') : (ar ? 'مفيش خزنة' : 'no vault')}
@@ -185,116 +287,167 @@ export default function AIConsole() {
               {vaultExists() ? (ar ? 'افتح الخزنة' : 'Unlock vault') : (ar ? 'اعمل خزنة مشفرة' : 'Create encrypted vault')}
             </button>
           )}
-          {!vaultExists() && <span className="small muted">{ar ? 'من غير خزنة، المفاتيح بتتخزن نص صريح.' : 'Without a vault keys are stored as plain text.'}</span>}
+          {!vaultExists() && <span className="small muted">{ar ? 'من غير خزنة المفاتيح بتتخزن نص صريح — الخزنة بتشفّرها.' : 'without a vault keys are stored as plain text — the vault encrypts them.'}</span>}
+          {vaultExists() && !vaultUnlocked() && <span className="small muted">{ar ? 'لازم تفتح الخزنة قبل إضافة أو اختبار مفتاح.' : 'unlock the vault before adding or testing a key.'}</span>}
         </div>
-        <div className="small muted ai-privacy">
-          {ar ? 'المفاتيح بتتحفظ على جهازك بس (في قاعدة البيانات المحلية)، ومش مشفرة. مش بتطلع من المتصفح إلا في الطلب اللي بيروح للمزوّد نفسه.'
-            : 'Keys are stored only on this device, unencrypted. They leave the browser only in the request to that provider.'}
-        </div>
+
+        {!!msg && <div className="small" style={{ color: 'var(--accent)' }} data-test="ai-msg">{msg}</div>}
+
+        {!stats.total && (
+          <div className="ai-empty" data-test="ai-empty">
+            <b>{ar ? 'مفيش مفتاح واحد لسه' : 'not a single key yet'}</b>
+            <div className="small muted">
+              {ar
+                ? 'مفتاح واحد مجاني بيشغّل كل حاجة: المترجم، تصحيح النص، ومحوّل الصوت إلى نص. Groq بيدي Whisper large-v3 وموديلات نص كمان، ومن غير كارت.'
+                : 'One free key turns everything on: the translator, text fixes and audio transcription. Groq serves Whisper large-v3 and text models, with no card.'}
+            </div>
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              <a className="btn sm primary" href="https://console.groq.com/keys" target="_blank" rel="noreferrer"><ExternalIcon size={12} /> Groq — console.groq.com/keys</a>
+              <a className="btn sm" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer"><ExternalIcon size={12} /> Gemini — aistudio.google.com/apikey</a>
+              <button className="btn sm" onClick={() => startAdd('groq')}><PlusIcon size={12} /> {ar ? 'ضيف مفتاح Groq' : 'Add a Groq key'}</button>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="grow scroll pad">
         {PROVIDERS.map((def) => {
-          const r = row(def.pid)
-          const draft = drafts[def.pid] !== undefined ? drafts[def.pid] : ''
-          const isActive = active === def.pid
-          const m = msg[def.pid]
+          const g = keysOf(def.pid)
+          const isGlobal = activePid === def.pid
           return (
-            <div className={'ai-card' + (isActive ? ' active' : '')} key={def.pid}>
+            <div className={'ai-card' + (isGlobal ? ' active' : '')} key={def.pid} data-test={'ai-provider-' + def.pid}>
               <div className="ai-head">
                 <div className="grow" style={{ minWidth: 0 }}>
-                  <div className="row" style={{ gap: 7 }}>
+                  <div className="row" style={{ gap: 7, flexWrap: 'wrap' }}>
                     <b>{def.name}</b>
-                    {statusBadge(r)}
-                    {isActive && <span className="ai-badge active">{ar ? 'نشط' : 'active'}</span>}
-                    {!!r.enabled && !isActive && <span className="ai-badge">{ar ? 'في الاحتياط' : 'fallback'}</span>}
+                    <span className="ai-badge">{g.keys.length} {ar ? 'مفتاح' : 'keys'}</span>
+                    {isGlobal && <span className="ai-badge active">{ar ? 'المزوّد النشط' : 'active provider'}</span>}
                   </div>
                   <div className="small muted">{def.note}</div>
-                  {def.tip && <div className="small muted ai-tip">{def.tip}</div>}
                 </div>
-                <div className="row" style={{ gap: 6 }}>
+                <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                   {def.keys && <a className="btn sm" href={def.keys} target="_blank" rel="noreferrer"><ExternalIcon size={12} /> {ar ? 'إنشاء مفتاح' : 'Get key'}</a>}
-                  <button className="btn sm" onClick={() => setActivePid(def.pid)} disabled={isActive} title={ar ? 'خليه المزوّد النشط' : 'Make active'}>
-                    {isActive ? (ar ? 'نشط' : 'Active') : (ar ? 'تفعيل' : 'Activate')}
+                  <button className="btn sm" onClick={() => useProvider(def.pid)} disabled={isGlobal} title={ar ? 'خلي المزوّد ده النشط' : 'make this the active provider'}>
+                    {isGlobal ? (ar ? 'نشط' : 'active') : (ar ? 'خليه النشط' : 'use provider')}
                   </button>
-                  <button className="btn sm" onClick={() => testOne(def.pid)} disabled={!!busy[def.pid]}>
-                    {busy[def.pid] ? '…' : (ar ? 'اختبار' : 'Test')}
+                  <button className="btn sm primary" data-test={'ai-add-' + def.pid} onClick={() => startAdd(def.pid)}>
+                    <PlusIcon size={12} /> {ar ? 'ضيف مفتاح' : 'add key'}
                   </button>
                 </div>
               </div>
 
-              <div className="ai-grid">
-                <label className="ai-field">
-                  <span>{ar ? 'المفتاح' : 'API key'}</span>
-                  {r.api_key ? (
-                    <div className="row" style={{ gap: 6 }}>
-                      <code className="ai-mask" dir="ltr">{isEncrypted(r.api_key) ? (ar ? '🔒 مشفر' : '🔒 encrypted') : mask(r.api_key)}</code>
-                      <button className="iconbtn" title={ar ? 'مسح المفتاح' : 'delete key'} onClick={() => { patch(def.pid, { api_key: '', status: 'untested' }); setMsg((x) => ({ ...x, [def.pid]: '' })) }}><TrashIcon size={13} /></button>
-                    </div>
-                  ) : (
-                    <div className="row" style={{ gap: 6 }}>
-                      <input className="input" type="password" dir="ltr" placeholder={def.needsKey ? 'sk-…' : (ar ? 'مش مطلوب' : 'not needed')} value={draft}
-                        onChange={(e) => setDrafts((d) => ({ ...d, [def.pid]: e.target.value }))} />
-                      <button className="btn sm" disabled={!draft.trim()} onClick={async () => {
-                        const stored = await encryptText(draft.trim())
-                        patch(def.pid, { api_key: stored, status: 'untested' })
-                        setDrafts((d) => ({ ...d, [def.pid]: '' }))
-                      }}>{ar ? 'حفظ' : 'Save'}</button>
-                    </div>
-                  )}
-                </label>
+              {g.keys.length > 0 && (
+                <div className="ai-keylist">
+                  {g.keys.map((key) => {
+                    const isKeyActive = Number(g.activeId) === Number(key.id)
+                    const out = result[key.id]
+                    return (
+                      <div className={'ai-keyrow' + (isKeyActive ? ' on' : '')} key={key.id} data-test={'ai-key-' + key.id}>
+                        <div className="ai-keyrow-main">
+                          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                            <b className="small" data-test={'ai-key-label-' + key.id}>{keyLabel(key, lang)}</b>
+                            {statusBadge(key)}
+                            {isKeyActive && <span className="ai-badge active">{ar ? 'النشط هنا' : 'active here'}</span>}
+                          </div>
+                          <code className="ai-mask" dir="ltr" data-test={'ai-key-mask-' + key.id}>{masks[key.id] || (isEncrypted(key.api_key) ? '••••' : '—')}</code>
+                          <div className="small muted">
+                            {key.model ? key.model + ' · ' : ''}
+                            {key.last_test
+                              ? (ar ? 'آخر اختبار: ' : 'tested: ') + new Date(key.last_test).toLocaleString(ar ? 'ar-EG' : 'en-GB') + (key.status === 'working' && key.answered_model ? ' · ' + key.answered_model : '')
+                              : (ar ? 'لسه ما اتجربش' : 'never tested')}
+                            {key.created_at ? ' · ' + (ar ? 'اتضاف ' : 'added ') + new Date(key.created_at).toLocaleDateString(ar ? 'ar-EG' : 'en-GB') : ''}
+                          </div>
+                          {!!key.last_error && <div className="small" style={{ color: '#fca5a5' }}>{key.last_error}</div>}
+                        </div>
+                        <div className="ai-keyrow-actions">
+                          <button className="btn sm" data-test={'ai-test-' + key.id} onClick={() => testKey(key)} disabled={!!busy[key.id]}>
+                            {busy[key.id] ? '…' : (ar ? 'اختبار' : 'test')}
+                          </button>
+                          <button className="btn sm" data-test={'ai-use-' + key.id} onClick={() => useKey(key)} disabled={isKeyActive && isGlobal}>
+                            {ar ? 'استخدمه' : 'use'}
+                          </button>
+                          <button className="iconbtn" title={ar ? 'تعديل' : 'edit'} data-test={'ai-edit-' + key.id} onClick={() => startEdit(key)}><PenIcon size={13} /></button>
+                          <button className="iconbtn" title={ar ? 'حذف' : 'delete'} data-test={'ai-del-' + key.id} onClick={() => deleteKey(key)}><TrashIcon size={13} /></button>
+                        </div>
 
-                {def.needsAccount && (
+                        {editing === key.id && (
+                          <div className="ai-keyrow-edit">
+                            <label className="ai-field">
+                              <span>{ar ? 'الاسم' : 'label'}</span>
+                              <input className="input" value={editDraft.label} onChange={(e) => setEditDraft({ ...editDraft, label: e.target.value })} placeholder={ar ? 'مفتاح أساسي' : 'primary'} />
+                            </label>
+                            <label className="ai-field">
+                              <span>{ar ? 'الموديل' : 'model'}</span>
+                              <input className="input" dir="ltr" value={editDraft.model} onChange={(e) => setEditDraft({ ...editDraft, model: e.target.value })} />
+                            </label>
+                            {def.needsAccount && (
+                              <label className="ai-field">
+                                <span>Account ID</span>
+                                <input className="input" dir="ltr" value={editDraft.account} onChange={(e) => setEditDraft({ ...editDraft, account: e.target.value })} />
+                              </label>
+                            )}
+                            <label className="ai-field wide">
+                              <span>Base URL</span>
+                              <input className="input" dir="ltr" value={editDraft.base} onChange={(e) => setEditDraft({ ...editDraft, base: e.target.value })} />
+                            </label>
+                            <div className="row" style={{ gap: 6 }}>
+                              <button className="btn sm primary" onClick={() => saveEdit(key)}><CheckIcon size={12} /> {ar ? 'حفظ' : 'save'}</button>
+                              <button className="btn sm ghost" onClick={() => setEditing(0)}>{ar ? 'إلغاء' : 'cancel'}</button>
+                              <span className="grow" />
+                              <button className="btn sm ghost" onClick={() => fetchModels(key)} disabled={!!busy[key.id]}><RefreshIcon size={12} /> {ar ? 'جلب الموديلات' : 'models'}</button>
+                            </div>
+                            {models[key.id] && models[key.id].length > 0 && (
+                              <div className="small muted" style={{ maxHeight: 70, overflow: 'auto' }} dir="ltr">{models[key.id].slice(0, 40).join(' · ')}</div>
+                            )}
+                          </div>
+                        )}
+
+                        {out && (
+                          <div className={'ai-result ' + (out.ok ? 'ok' : 'bad')} data-test={'ai-result-' + key.id}>
+                            {out.ok ? <CheckIcon size={13} /> : <CloseIcon size={13} />} {describeTest(out, lang)}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+
+              {addFor === def.pid && (
+                <div className="ai-keyrow-edit" data-test={'ai-form-' + def.pid}>
                   <label className="ai-field">
-                    <span>Account ID</span>
-                    <input className="input" dir="ltr" placeholder="a1b2c3…" value={r.account_id || ''}
-                      onChange={(e) => patch(def.pid, { account_id: e.target.value })} />
+                    <span>{ar ? 'اسم المفتاح (اختياري)' : 'key label (optional)'}</span>
+                    <input className="input" data-test={'ai-label-' + def.pid} value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value })} placeholder={ar ? 'مفتاح أساسي' : 'primary'} />
                   </label>
-                )}
-
-                <label className="ai-field">
-                  <span>{ar ? 'الموديل' : 'Model'}</span>
+                  <label className="ai-field wide">
+                    <span>{ar ? 'المفتاح' : 'key'}</span>
+                    <input className="input" type="password" dir="ltr" data-test={'ai-value-' + def.pid} value={draft.value} onChange={(e) => setDraft({ ...draft, value: e.target.value })} placeholder={def.needsKey ? 'gsk_…' : (ar ? 'مش مطلوب' : 'not needed')} />
+                  </label>
+                  <label className="ai-field">
+                    <span>{ar ? 'الموديل' : 'model'}</span>
+                    <input className="input" dir="ltr" data-test={'ai-model-' + def.pid} value={draft.model} onChange={(e) => setDraft({ ...draft, model: e.target.value })} />
+                  </label>
+                  {def.needsAccount && (
+                    <label className="ai-field">
+                      <span>Account ID</span>
+                      <input className="input" dir="ltr" value={draft.account} onChange={(e) => setDraft({ ...draft, account: e.target.value })} />
+                    </label>
+                  )}
+                  {def.custom && (
+                    <label className="ai-field wide">
+                      <span>Base URL</span>
+                      <input className="input" dir="ltr" value={draft.base} onChange={(e) => setDraft({ ...draft, base: e.target.value })} />
+                    </label>
+                  )}
                   <div className="row" style={{ gap: 6 }}>
-                    <input className="input" dir="ltr" aria-label={ar ? 'الموديل' : 'model'} value={r.model || ''} onChange={(e) => patch(def.pid, { model: e.target.value })} list={'models-' + def.pid} />
-                    <datalist id={'models-' + def.pid}>{(models[def.pid] || []).map((x) => <option key={x} value={x} />)}</datalist>
-                    <button className="iconbtn" title={ar ? 'جلب الموديلات' : 'fetch models'} onClick={() => fetchModels(def.pid)} disabled={!!busy[def.pid]}><RefreshIcon size={13} /></button>
+                    <button className="btn sm primary" data-test={'ai-save-' + def.pid} onClick={() => addKey(def.pid)}><CheckIcon size={12} /> {ar ? 'احفظ المفتاح' : 'save key'}</button>
+                    <button className="btn sm ghost" onClick={() => { setAddFor(''); setMsg('') }}>{ar ? 'إلغاء' : 'cancel'}</button>
+                    {def.keys && <a className="small" href={def.keys} target="_blank" rel="noreferrer">{ar ? 'من فين المفتاح؟' : 'where is the key?'}</a>}
+                    <span className="grow" />
+                    {def.needsAccount && resolvedBase({ ...def, base_url: draft.base, account_id: draft.account }) && (
+                      <span className="small muted" dir="ltr">{resolvedBase({ pid: def.pid, base_url: draft.base, account_id: draft.account })}</span>
+                    )}
                   </div>
-                  {models[def.pid] && models[def.pid].length > 0 && <span className="small muted">{models[def.pid].length} {ar ? 'موديل متاح' : 'models'}</span>}
-                </label>
-
-                <label className="ai-field wide">
-                  <span>Base URL</span>
-                  <input className="input" dir="ltr" aria-label={ar ? 'الرابط الأساسي' : 'base url'} value={r.base_url || def.base || ''}
-                    onChange={(e) => patch(def.pid, { base_url: e.target.value })} />
-                  {def.needsAccount && <span className="small muted" dir="ltr">{resolvedBase(r) || def.base}</span>}
-                </label>
-              </div>
-
-              <div className="ai-foot">
-                <span className="small muted">
-                  {r.last_test ? <><ClockIcon size={12} /> {new Date(r.last_test).toLocaleString(ar ? 'ar-EG' : 'en-GB')}</> : (ar ? 'لسه ما اتجربش' : 'never tested')}
-                  {r.status === 'working' && r.answered_model ? ' · ' + r.answered_model : ''}
-                </span>
-                <span className="grow" />
-                {!!r.enabled && !isActive && (
-                  <>
-                    <button className="iconbtn" title={ar ? 'قدّم في الاحتياط' : 'move up'} onClick={() => move(def.pid, -1)}><ArrowUpIcon size={13} /></button>
-                    <button className="iconbtn" title={ar ? 'أخّر في الاحتياط' : 'move down'} onClick={() => move(def.pid, 1)}><ArrowDownIcon size={13} /></button>
-                  </>
-                )}
-                <Checkbox
-                  checked={!!r.enabled}
-                  onChange={(on) => patch(def.pid, { enabled: on ? 1 : 0 })}
-                  ariaLabel={ar ? 'مزوّد مفعّل' : 'provider enabled'}
-                  label={ar ? 'في سلسلة الاحتياط' : 'in fallback chain'}
-                />
-              </div>
-
-              {m && (
-                <div className={'ai-result ' + (m.ok ? 'ok' : 'bad')}>
-                  {m.ok
-                    ? <><CheckIcon size={13} /> {(ar ? 'نجح' : 'ok')}{m.ms ? ' · ' + m.ms + 'ms' : ''}{m.model ? ' · ' + m.model : ''}{m.note ? ' · ' + m.note : ''}</>
-                    : <><CloseIcon size={13} /> {(m.code ? 'HTTP ' + m.code + ' · ' : '')}{m.error || (ar ? 'فشل' : 'failed')}</>}
                 </div>
               )}
             </div>

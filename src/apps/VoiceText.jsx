@@ -57,7 +57,7 @@ function download(text, filename) {
 }
 
 export default function VoiceText() {
-  const { lang, pending, clearPending } = useApp()
+  const { lang, pending, clearPending, openItem } = useApp()
   const ar = lang === 'ar'
 
   const [engineId, setEngineId] = React.useState(() => readStore(ENGINE_KEY, DEFAULT_ENGINE))
@@ -496,7 +496,7 @@ export default function VoiceText() {
 
   // ---------------------------------------------------------------- library
 
-  const openItem = (item) => {
+  const openTranscript = (item) => {
     setCurrentId(item.id)
     setTitle(item.title || '')
     setText(item.text || '')
@@ -540,7 +540,7 @@ export default function VoiceText() {
 
   React.useEffect(() => {
     if (pending && pending.appId === 'voicetext' && pending.item) {
-      openItem(pending.item)
+      openTranscript(pending.item)
       clearPending()
     }
   }, [pending])
@@ -653,7 +653,12 @@ export default function VoiceText() {
                   ? 'Groq مجاني وبيدي Whisper large-v3: اعمل حساب من console.groq.com/keys وانسخ المفتاح، وبعدين حطه في "مفاتيح الذكاء". أو حط مفتاح Gemini من aistudio.google.com/apikey.'
                   : 'Groq is free and serves Whisper large-v3: create a key at console.groq.com/keys, then paste it in AI Console. Or add a Gemini key from aistudio.google.com/apikey.'}
               </span>
-              <a className="btn sm" href="https://console.groq.com/keys" target="_blank" rel="noreferrer">console.groq.com/keys</a>
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                <button className="btn sm primary" data-test="vt-open-keys" onClick={() => openItem('ai')}>
+                  {ar ? 'افتح مفاتيح الذكاء' : 'open the keys screen'}
+                </button>
+                <a className="btn sm" href="https://console.groq.com/keys" target="_blank" rel="noreferrer">console.groq.com/keys</a>
+              </div>
             </div>
           )}
 
@@ -779,7 +784,7 @@ export default function VoiceText() {
         <div className="rec-list grow">
           {!filtered.length && <div className="empty small">{ar ? 'مفيش تفريغات محفوظة بعد' : 'no saved transcripts yet'}</div>}
           {filtered.map((item) => (
-            <div className={'rec-row' + (currentId === item.id ? ' on' : '')} key={item.id} onClick={() => openItem(item)} style={{ cursor: 'pointer' }}>
+            <div className={'rec-row' + (currentId === item.id ? ' on' : '')} key={item.id} onClick={() => openTranscript(item)} style={{ cursor: 'pointer' }}>
               <span className="grow" style={{ minWidth: 0 }}>
                 <div className="nm" dir="auto">{item.title || (ar ? 'بدون عنوان' : 'untitled')}</div>
                 <div className="small muted mono">

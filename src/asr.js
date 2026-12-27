@@ -1,9 +1,9 @@
 // Transcription engines for the audio-to-text tool. Whisper large-v3 on Groq is
 // the default (free tier, best accuracy for Arabic), Gemini is the fallback, and
 // both reuse the keys the AI Console already stores.
-import { all } from './db.js'
 import { byPid } from './providers.js'
 import { decryptText } from './vault.js'
+import { keysForProvider } from './ai.js'
 import {
   MAX_UPLOAD_BYTES, CHUNK_SECONDS, CHUNK_OVERLAP, MAX_DECODE_SECONDS,
   chunkPlan, encodeWav, mergeSegments, normalizeSegments, resample, toMono, stripFences, guessLanguage,
@@ -23,9 +23,10 @@ export const GEMINI_INLINE_LIMIT = 19 * 1024 * 1024
 
 export const engineById = (id) => ENGINES.find((e) => e.id === id) || ENGINES[0]
 
+// The key a provider will use: its active key, else its first one.
 function providerRow(pid) {
   try {
-    return all('SELECT * FROM providers WHERE pid = ?', [pid])[0] || null
+    return keysForProvider(pid)[0] || null
   } catch (e) {
     return null
   }

@@ -725,7 +725,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
   pointer-events: none;
   z-index: 5;
 }
-.widget { z-index: 40; }
+.widget { z-index: 3; }
 
 /* One checkbox for the whole app: a 24px box with a real hit area, the label row
    clickable, an accent fill and a tick when on, a ring on keyboard focus, and a
@@ -904,4 +904,40 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
   -webkit-box-orient: vertical;
   overflow: hidden;
   line-height: 1.4;
+}
+
+/* ---------------------------------------------------------------- keys list */
+
+.ai-empty {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid rgba(79, 140, 255, .4);
+  border-radius: 12px;
+  background: rgba(79, 140, 255, .1);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+.ai-keylist { display: grid; gap: 8px; }
+.ai-keyrow {
+  display: grid;
+  gap: 6px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .02);
+}
+.ai-keyrow.on { border-color: rgba(79, 140, 255, .5); background: rgba(79, 140, 255, .07); }
+.ai-keyrow-main { display: grid; gap: 5px; min-width: 0; }
+.ai-keyrow-main .ai-mask { justify-self: start; direction: ltr; }
+.ai-keyrow-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ai-keyrow-edit {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+}
+@media (max-width: 720px) {
+  .ai-keyrow-edit { grid-template-columns: 1fr; }
 }

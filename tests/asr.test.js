@@ -13,8 +13,8 @@ beforeAll(async () => {
 })
 
 const addProvider = (pid, key, model = '') => run(
-  'INSERT INTO providers (pid, api_key, account_id, base_url, model, chain_pos, enabled) VALUES (?,?,?,?,?,?,?)',
-  [pid, key, '', '', model, 10, 1]
+  'INSERT INTO ai_keys (pid, label, api_key, account_id, base_url, model, status, last_test, last_error, latency, answered_model, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+  [pid, '', key, '', '', model, 'untested', '', '', 0, '', new Date().toISOString()]
 )
 
 const audioBlob = (bytes = 4096) => new Blob([new Uint8Array(bytes).fill(7)], { type: 'audio/webm' })
@@ -31,7 +31,8 @@ const groqOk = (text = ' كلام مفرّغ ', language = 'Arabic') => ({
 })
 
 beforeEach(() => {
-  run('DELETE FROM providers')
+  run('DELETE FROM ai_keys')
+  run("DELETE FROM settings WHERE key LIKE 'ai.%'")
   vi.restoreAllMocks()
 })
 
@@ -66,7 +67,7 @@ describe('engine availability', () => {
   it('uses the Gemini model stored in AI Console, or the default', () => {
     addProvider('gemini', 'AIza_test', 'gemini-2.5-pro')
     expect(engineState('gemini').model).toBe('gemini-2.5-pro')
-    run('DELETE FROM providers')
+    run('DELETE FROM ai_keys')
     addProvider('gemini', 'AIza_test')
     expect(engineState('gemini').model).toBe(GEMINI_DEFAULT_MODEL)
   })

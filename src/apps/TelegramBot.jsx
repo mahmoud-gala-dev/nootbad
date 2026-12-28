@@ -551,7 +551,6 @@ export default function TelegramBot() {
               <div className="row" style={{ gap: 6 }}>
                 <strong style={{ fontSize: 13 }}>{s.name}</strong>
                 {s.builtin ? <span className="chip">{ar ? 'مدمج' : 'built-in'}</span> : null}
-                <span className="grow" />
                 <button className={'chip-btn' + (skill === s.name ? ' on' : '')} onClick={() => pickSkill(skill === s.name ? '' : s.name)}>
                   {skill === s.name ? (ar ? 'مفعّل' : 'active') : (ar ? 'فعّل' : 'use')}
                 </button>

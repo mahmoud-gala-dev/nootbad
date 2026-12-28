@@ -547,7 +547,7 @@ export default function TelegramBot() {
             </div>
           )}
           {skills.map((s) => (
-            <div key={s.id} className="card" style={{ display: 'grid', gap: 4 }}>
+            <div key={s.id} className="card" style={{ display: 'grid', gap: 4, overflow: 'hidden' }}>
               <div className="row" style={{ gap: 6 }}>
                 <strong style={{ fontSize: 13 }}>{s.name}</strong>
                 {s.builtin ? <span className="chip">{ar ? 'مدمج' : 'built-in'}</span> : null}
@@ -557,7 +557,12 @@ export default function TelegramBot() {
                 </button>
                 {!s.builtin && <button className="btn sm ghost" onClick={() => removeSkill(s)}><TrashIcon size={12} /></button>}
               </div>
-              <div style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'pre-wrap', maxHeight: 90, overflow: 'auto' }}>{s.prompt}</div>
+              <div
+                style={{
+                  fontSize: 12, color: 'var(--muted)', whiteSpace: 'pre-wrap', lineHeight: 1.55,
+                  display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+                }}
+              >{s.prompt}</div>
             </div>
           ))}
         </div>

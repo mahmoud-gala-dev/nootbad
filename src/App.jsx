@@ -13,7 +13,7 @@ import { maybeAutoBackup as maybeAutoGistBackup } from './autobackup.js'
 import {
   NotepadIcon, ScreenIcon, MicIcon, ImageIcon, LinkIcon, SettingsIcon, SearchIcon,
   GridIcon, ClockIcon, WrenchIcon, DiffIcon, CalcIcon, PenIcon, TagIcon, PlayIcon, CopyIcon, ArrowUpIcon, SparkIcon,
-  VoiceTextIcon,
+  VoiceTextIcon, TelegramIcon,
 } from './icons.jsx'
 import DesktopPanel from './DesktopPanel.jsx'
 import { emptyLayout, parseLayout, withOrder, applyOrder, moveBy, withCell, withCells, resetPositions, toggleHidden, parseWallpaper, wallpaperCss } from './desk.js'
@@ -41,6 +41,7 @@ export const APPS = [
   { id: 'images', cat: 'media', nameKey: 'images', Icon: ImageIcon, grad: 'g-image', w: 940, h: 640, C: lazyApp(() => import('./apps/ImageSaver.jsx')) },
   { id: 'links', cat: 'media', nameKey: 'links', Icon: LinkIcon, grad: 'g-link', w: 980, h: 640, C: lazyApp(() => import('./apps/LinkSaver.jsx')) },
   { id: 'ai', cat: 'tools', nameKey: 'aiConsole', Icon: SparkIcon, grad: 'g-ai', w: 1000, h: 680, C: lazyApp(() => import('./apps/AIConsole.jsx')) },
+  { id: 'telegram', cat: 'tools', nameKey: 'telegramBot', Icon: TelegramIcon, grad: 'g-ai', w: 1040, h: 720, C: lazyApp(() => import('./apps/TelegramBot.jsx')) },
   { id: 'annotate', cat: 'media', nameKey: 'annotate', Icon: PenIcon, grad: 'g-annotate', w: 980, h: 700, C: lazyApp(() => import('./apps/SnapAnnotate.jsx')) },
   { id: 'diff', cat: 'dev', nameKey: 'diffTool', Icon: DiffIcon, grad: 'g-diff', w: 1000, h: 700, C: lazyApp(() => import('./apps/DiffTool.jsx')) },
   { id: 'devbox', cat: 'dev', nameKey: 'devbox', Icon: WrenchIcon, grad: 'g-dev', w: 960, h: 660, C: lazyApp(() => import('./apps/DevBox.jsx')) },

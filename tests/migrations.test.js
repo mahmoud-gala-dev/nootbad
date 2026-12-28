@@ -47,7 +47,7 @@ describe('numbered schema migrations', () => {
     db.run("INSERT INTO providers (pid, api_key, account_id, base_url, model, status, last_test, last_error, latency, answered_model, chain_pos, enabled) VALUES ('groq','gsk_old','','','openai/gpt-oss-120b','working','2026-12-20','',120,'openai/gpt-oss-120b',10,1)")
     db.run("INSERT INTO providers (pid, api_key, account_id, base_url, model, status, last_test, last_error, latency, answered_model, chain_pos, enabled) VALUES ('gemini','','','','gemini-2.5-flash','untested','','',0,'',50,0)")
     const res = applyMigrations(db)
-    expect(res.applied).toEqual([5])
+    expect(res.applied).toEqual([5, 6])
     const keys = db.exec('SELECT pid, api_key, model, status FROM ai_keys')
     expect(keys[0].values).toEqual([['groq', 'gsk_old', 'openai/gpt-oss-120b', 'working']])
     const setting = db.exec("SELECT key, value FROM settings WHERE key = 'ai.key.groq'")

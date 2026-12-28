@@ -263,6 +263,24 @@ CREATE TABLE IF NOT EXISTS transcripts (
 
 // Several keys per provider: the old single row per provider lives on in
 // ai_keys, so a second key can sit behind the first and take over on a 429.
+const TG_TABLES = `
+CREATE TABLE IF NOT EXISTS tg_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  direction TEXT NOT NULL DEFAULT 'in',
+  chat_id TEXT NOT NULL DEFAULT '',
+  text TEXT NOT NULL DEFAULT '',
+  mode TEXT NOT NULL DEFAULT '',
+  at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS tg_skills (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL DEFAULT '',
+  prompt TEXT NOT NULL DEFAULT '',
+  builtin INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+`;
+
 const AI_KEY_TABLES = `
 CREATE TABLE IF NOT EXISTS ai_keys (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -323,6 +341,7 @@ export const MIGRATIONS = [
       }
     },
   },
+  { version: 6, name: 'telegram bot: chat log and skills', up: (db) => db.run(TG_TABLES) },
 ]
 
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version

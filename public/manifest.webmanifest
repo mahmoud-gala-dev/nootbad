@@ -1,22 +1,39 @@
 {
-  "name": "Nootbad — أدواتي",
+  "name": "Nootbad",
   "short_name": "Nootbad",
-  "description": "سطح مكتب صغير: مفكرة، تسجيل شاشة وصوت، حافظ صور وروابط، كل البيانات على جهازك.",
+  "description": "Nootbad",
+  "lang": "ar",
+  "dir": "rtl",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#05070f",
   "theme_color": "#0b1020",
-  "lang": "ar",
-  "dir": "rtl",
+  "background_color": "#0b1020",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
-  ],
-  "shortcuts": [
-    { "name": "المفكرة", "url": "./?app=notepad" },
-    { "name": "البحث الشامل", "url": "./?app=search" }
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
